@@ -196,16 +196,15 @@ def forecast_report(db: Session, ctx: TenantContext, project: Project, f: Foreca
 
 
 def payment_report(db: Session, ctx: TenantContext, project: Project, a: PaymentApplication) -> Report:
-    from app.domains.contracts.models import Contract
-
-    contract = db.get(Contract, a.contract_id)
+    target = payments.target_of(db, a)
+    contract = target.obj
     result = payments.compute(db, a)
     t = result["totals"]
     uk = ctx.tenant.country_code == "GB"
-    label = f"{payments.label(ctx.tenant.country_code)} {a.number}"
+    label = payments.app_label(ctx, a, target)
     ret = "Retention" if uk else "Retainage"
     meta = [
-        _proj(project), ("Contract", f"{contract.number} {contract.title}" if contract else ""),
+        _proj(project), ("Subcontract / PO" if target.incoming else "Contract", f"{contract.number} {contract.title}"),
         ("Status", a.status.upper() if a.status != "draft" else "DRAFT - not submitted"),
         ("Valuation date" if uk else "Period to", _d(ctx, a.period_to)),
         ("Application date", _d(ctx, a.application_date)),

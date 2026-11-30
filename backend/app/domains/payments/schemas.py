@@ -10,7 +10,10 @@ from app.core.schemas import ApiModel, InputModel
 
 
 class ApplicationCreate(InputModel):
-    contract_id: uuid.UUID
+    """Give contract_id (bill the client) or commitment_id (a subcontractor / supplier application)."""
+
+    contract_id: uuid.UUID | None = None
+    commitment_id: uuid.UUID | None = None
     period_to: date
     application_date: date | None = None
 
@@ -93,9 +96,12 @@ class TotalsOut(ApiModel):
 class ApplicationSummary(ApiModel):
     id: uuid.UUID
     project_id: uuid.UUID
-    contract_id: uuid.UUID
-    contract_number: str
+    contract_id: uuid.UUID | None
+    commitment_id: uuid.UUID | None
+    direction: str  # "outgoing" (client billing) | "incoming" (subcontractor / supplier)
+    contract_number: str  # number of the contract or commitment applied against
     contract_title: str
+    counterparty: str | None
     number: int
     label: str
     status: str
@@ -127,6 +133,15 @@ class ApplicationOut(ApplicationSummary):
     lines: list[LineOut]
 
 
+class PositionOut(ApiModel):
+    certified_to_date: DecimalOut
+    paid_to_date: DecimalOut
+    outstanding: DecimalOut
+    awaiting_certification: DecimalOut
+    retention_held: DecimalOut
+    overdue_count: int
+
+
 class BillingSummaryOut(ApiModel):
     currency: str
     billed_to_date: DecimalOut | None
@@ -140,3 +155,4 @@ class BillingSummaryOut(ApiModel):
     awaiting_certification: DecimalOut
     retention_held: DecimalOut
     overdue_count: int
+    subcontract: PositionOut

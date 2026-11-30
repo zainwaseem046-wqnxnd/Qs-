@@ -52,6 +52,8 @@ class PaymentTotalsOut(ApiModel):
     over_billed: MoneyAmount
     under_billed: MoneyAmount
     projects_billed: int
+    payable_outstanding: MoneyAmount
+    payable_overdue_count: int
 
 
 class DashboardOut(ApiModel):

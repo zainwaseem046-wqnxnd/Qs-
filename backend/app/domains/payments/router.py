@@ -1,12 +1,11 @@
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Response
-from sqlalchemy import select
 
 from app.api.deps import DB, Ctx, TenantContext
 from app.core.errors import Conflict
-from app.domains.contracts.models import Contract
+from app.domains.companies.models import Company
 from app.domains.payments import service
 from app.domains.payments.models import PaymentApplication
 from app.domains.payments.schemas import (
@@ -29,15 +28,21 @@ from app.domains.tenancy.permissions import P
 router = APIRouter(tags=["payments"])
 
 
-def _summary_fields(ctx: TenantContext, a: PaymentApplication, contract: Contract) -> dict[str, Any]:
+def _summary_fields(db: Any, ctx: TenantContext, a: PaymentApplication) -> dict[str, Any]:
+    t = service.target_of(db, a)
+    party_id = t.obj.vendor_company_id if t.incoming else t.obj.client_company_id  # type: ignore[union-attr]
+    party = db.get(Company, party_id) if party_id else None
     return {
         "id": a.id,
         "project_id": a.project_id,
         "contract_id": a.contract_id,
-        "contract_number": contract.number,
-        "contract_title": contract.title,
+        "commitment_id": a.commitment_id,
+        "direction": "incoming" if t.incoming else "outgoing",
+        "contract_number": t.obj.number,
+        "contract_title": t.obj.title,
+        "counterparty": party.name if party else None,
         "number": a.number,
-        "label": f"{service.label(ctx.tenant.country_code)} {a.number}",
+        "label": service.app_label(ctx, a, t),
         "status": a.status,
         "currency": a.currency,
         "period_to": a.period_to,
@@ -54,12 +59,11 @@ def _summary_fields(ctx: TenantContext, a: PaymentApplication, contract: Contrac
 
 
 def _out(db: Any, ctx: TenantContext, a: PaymentApplication, project: Project) -> ApplicationOut:
-    contract = db.get(Contract, a.contract_id)
     result = service.compute(db, a)
     t = result["totals"]
     live = project.archived_at is None
     return ApplicationOut(
-        **_summary_fields(ctx, a, contract),
+        **_summary_fields(db, ctx, a),
         retention_percent=a.retention_percent,
         notes=a.notes,
         submitted_at=a.submitted_at,
@@ -76,7 +80,7 @@ def _out(db: Any, ctx: TenantContext, a: PaymentApplication, project: Project) -
                 id=ln.id,
                 item=ln.item,
                 description=ln.description,
-                source="contract" if ln.contract_line_id else "change_order",
+                source="change_order" if ln.change_order_id else "contract",
                 **r.__dict__,
             )
             for ln, r in result["lines"]
@@ -85,11 +89,18 @@ def _out(db: Any, ctx: TenantContext, a: PaymentApplication, project: Project) -
 
 
 @router.get("/projects/{project_id}/payment-applications", response_model=list[ApplicationSummary])
-def list_applications(project_id: uuid.UUID, db: DB, ctx: Ctx) -> list[ApplicationSummary]:
+def list_applications(
+    project_id: uuid.UUID,
+    db: DB,
+    ctx: Ctx,
+    direction: Literal["outgoing", "incoming"] | None = None,
+    commitment_id: uuid.UUID | None = None,
+) -> list[ApplicationSummary]:
     project = get_project(db, ctx, project_id)
-    apps = service.list_for_project(db, ctx, project)
-    contracts = {c.id: c for c in db.scalars(select(Contract).where(Contract.project_id == project.id))}
-    return [ApplicationSummary(**_summary_fields(ctx, a, contracts[a.contract_id])) for a in apps]
+    apps = service.list_for_project(db, ctx, project, direction)
+    if commitment_id:
+        apps = [a for a in apps if a.commitment_id == commitment_id]
+    return [ApplicationSummary(**_summary_fields(db, ctx, a)) for a in apps]
 
 
 @router.get("/projects/{project_id}/billing-summary", response_model=BillingSummaryOut)
@@ -101,7 +112,9 @@ def billing_summary(project_id: uuid.UUID, db: DB, ctx: Ctx) -> BillingSummaryOu
 @router.post("/projects/{project_id}/payment-applications", response_model=ApplicationOut, status_code=201)
 def create_application(project_id: uuid.UUID, body: ApplicationCreate, db: DB, ctx: Ctx) -> ApplicationOut:
     project = get_project(db, ctx, project_id)
-    a = service.create(db, ctx, project, body.contract_id, body.period_to, body.application_date)
+    a = service.create(
+        db, ctx, project, body.contract_id, body.period_to, body.application_date, commitment_id=body.commitment_id
+    )
     db.commit()
     return _out(db, ctx, a, project)
 

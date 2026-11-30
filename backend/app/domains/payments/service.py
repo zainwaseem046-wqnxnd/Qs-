@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -14,9 +15,9 @@ from app.api.deps import TenantContext
 from app.core.errors import Conflict, NotFound, ValidationFailed
 from app.core.money import round_money
 from app.domains.audit import service as audit
-from app.domains.change_orders.models import ChangeOrder
-from app.domains.contracts.models import Contract, ContractLine
-from app.domains.cost_management.models import Forecast
+from app.domains.change_orders.models import ChangeOrder, ChangeOrderLine
+from app.domains.contracts.models import Commitment, CommitmentLine, Contract, ContractLine
+from app.domains.cost_management.models import CostTransaction, Forecast
 from app.domains.payments import calc
 from app.domains.payments.models import PaymentApplication, PaymentApplicationLine
 from app.domains.projects.models import Project
@@ -52,14 +53,53 @@ def label(country: str) -> str:
     return "Valuation" if country == "GB" else "Pay application"
 
 
+@dataclass(frozen=True)
+class Target:
+    """What an application is made against: a prime contract (outgoing) or a subcontract / PO (incoming)."""
+
+    kind: str  # "contract" | "commitment"
+    obj: Contract | Commitment
+
+    @property
+    def incoming(self) -> bool:
+        return self.kind == "commitment"
+
+
+def target_of(db: Session, a: PaymentApplication) -> Target:
+    if a.contract_id:
+        return Target("contract", db.get(Contract, a.contract_id))  # type: ignore[arg-type]
+    return Target("commitment", db.get(Commitment, a.commitment_id))  # type: ignore[arg-type]
+
+
+def app_label(ctx: TenantContext, a: PaymentApplication, t: Target | None = None, db: Session | None = None) -> str:
+    if a.commitment_id:
+        number = t.obj.number if t else (db.get(Commitment, a.commitment_id).number if db else "")  # type: ignore[union-attr]
+        return f"{number} {'valuation' if ctx.tenant.country_code == 'GB' else 'application'} {a.number}".strip()
+    return f"{label(ctx.tenant.country_code)} {a.number}"
+
+
+def _same_target(a: PaymentApplication) -> Any:
+    if a.contract_id:
+        return PaymentApplication.contract_id == a.contract_id
+    return PaymentApplication.commitment_id == a.commitment_id
+
+
 # --- reads ---------------------------------------------------------------------------------------------------------
-def list_for_project(db: Session, ctx: TenantContext, project: Project) -> list[PaymentApplication]:
+def list_for_project(
+    db: Session, ctx: TenantContext, project: Project, direction: str | None = None
+) -> list[PaymentApplication]:
+    """direction: "outgoing" (client billing), "incoming" (subcontractors / suppliers) or None for both."""
     ctx.require(P.PAYMENTS_VIEW)
+    stmt = select(PaymentApplication).where(PaymentApplication.project_id == project.id)
+    if direction == "outgoing":
+        stmt = stmt.where(PaymentApplication.contract_id.is_not(None))
+    elif direction == "incoming":
+        stmt = stmt.where(PaymentApplication.commitment_id.is_not(None))
     return list(
         db.scalars(
-            select(PaymentApplication)
-            .where(PaymentApplication.project_id == project.id)
-            .order_by(PaymentApplication.contract_id, PaymentApplication.number.desc())
+            stmt.order_by(
+                PaymentApplication.contract_id, PaymentApplication.commitment_id, PaymentApplication.number.desc()
+            )
         )
     )
 
@@ -87,7 +127,7 @@ def lines_of(db: Session, a: PaymentApplication) -> list[PaymentApplicationLine]
 def previous_certified(db: Session, a: PaymentApplication) -> Decimal:
     total = db.scalar(
         select(func.coalesce(func.sum(PaymentApplication.certified_amount), 0)).where(
-            PaymentApplication.contract_id == a.contract_id,
+            _same_target(a),
             PaymentApplication.number < a.number,
             PaymentApplication.status.in_(("certified", "paid")),
         )
@@ -101,7 +141,7 @@ def compute(db: Session, a: PaymentApplication) -> dict[str, Any]:
         calc.line(ln.scheduled_value, ln.previous_work, ln.this_period, ln.materials_stored, a.retention_percent)
         for ln in lines
     ]
-    original = sum((ln.scheduled_value for ln in lines if ln.contract_line_id), ZERO)
+    original = sum((ln.scheduled_value for ln in lines if ln.contract_line_id or ln.commitment_line_id), ZERO)
     changes = sum((ln.scheduled_value for ln in lines if ln.change_order_id), ZERO)
     prev = previous_certified(db, a) if a.status == "draft" else (a.previous_certified or ZERO)
     return {
@@ -111,16 +151,31 @@ def compute(db: Session, a: PaymentApplication) -> dict[str, Any]:
 
 
 # --- schedule of values ----------------------------------------------------------------------------------------------
-def _sov_sources(db: Session, contract: Contract) -> list[dict[str, Any]]:
-    """Contract lines in order, then approved change orders in the order they were approved."""
+def _single_code(db: Session, co: ChangeOrder) -> uuid.UUID | None:
+    """The change order's cost code when all its lines share one (so posted cost lands on the right code)."""
+    codes = set(db.scalars(select(ChangeOrderLine.cost_code_id).where(ChangeOrderLine.change_order_id == co.id)))
+    return codes.pop() if len(codes) == 1 else None
+
+
+def _sov_sources(db: Session, t: Target) -> list[dict[str, Any]]:
+    """Contract / commitment lines in order, then approved change orders in the order they were approved."""
     out: list[dict[str, Any]] = []
-    for n, ln in enumerate(
-        db.scalars(select(ContractLine).where(ContractLine.contract_id == contract.id).order_by(ContractLine.sequence)),
-        start=1,
-    ):
+    if t.incoming:
+        base = db.scalars(
+            select(CommitmentLine).where(CommitmentLine.commitment_id == t.obj.id).order_by(CommitmentLine.sequence)
+        )
+        key, co_filter = "commitment_line_id", ChangeOrder.commitment_id == t.obj.id
+    else:
+        base = db.scalars(
+            select(ContractLine).where(ContractLine.contract_id == t.obj.id).order_by(ContractLine.sequence)
+        )
+        key, co_filter = "contract_line_id", ChangeOrder.contract_id == t.obj.id
+    for n, ln in enumerate(base, start=1):
         out.append(
             {
-                "contract_line_id": ln.id,
+                "contract_line_id": None,
+                "commitment_line_id": None,
+                key: ln.id,
                 "change_order_id": None,
                 "cost_code_id": ln.cost_code_id,
                 "item": str(n),
@@ -129,15 +184,15 @@ def _sov_sources(db: Session, contract: Contract) -> list[dict[str, Any]]:
             }
         )
     for co in db.scalars(
-        select(ChangeOrder)
-        .where(ChangeOrder.contract_id == contract.id, ChangeOrder.status == "approved")
-        .order_by(ChangeOrder.decided_at, ChangeOrder.number)
+        select(ChangeOrder).where(co_filter, ChangeOrder.status == "approved").order_by(ChangeOrder.decided_at,
+                                                                                         ChangeOrder.number)
     ):
         out.append(
             {
                 "contract_line_id": None,
+                "commitment_line_id": None,
                 "change_order_id": co.id,
-                "cost_code_id": None,
+                "cost_code_id": _single_code(db, co),
                 "item": co.number,
                 "description": co.title,
                 "scheduled_value": co.approved_amount or ZERO,
@@ -146,20 +201,22 @@ def _sov_sources(db: Session, contract: Contract) -> list[dict[str, Any]]:
     return out
 
 
+def _key(ln: PaymentApplicationLine) -> tuple[Any, Any, Any]:
+    return (ln.contract_line_id, ln.commitment_line_id, ln.change_order_id)
+
+
 def _sync_lines(db: Session, ctx: TenantContext, a: PaymentApplication, previous: PaymentApplication | None) -> int:
     """Add schedule-of-values lines for sources not yet on the application (e.g. a change approved since it was
     started). Previous-work and stored figures carry forward from the previous application. Returns lines added."""
-    contract = db.get(Contract, a.contract_id)
-    assert contract is not None
     existing = lines_of(db, a)
-    have = {(ln.contract_line_id, ln.change_order_id) for ln in existing}
+    have = {_key(ln) for ln in existing}
     prior = {}
     if previous:
-        prior = {(ln.contract_line_id, ln.change_order_id): ln for ln in lines_of(db, previous)}
+        prior = {_key(ln): ln for ln in lines_of(db, previous)}
     seq = max((ln.sequence for ln in existing), default=0)
     added = 0
-    for src in _sov_sources(db, contract):
-        key = (src["contract_line_id"], src["change_order_id"])
+    for src in _sov_sources(db, target_of(db, a)):
+        key = (src["contract_line_id"], src["commitment_line_id"], src["change_order_id"])
         if key in have:
             continue
         p = prior.get(key)
@@ -184,7 +241,7 @@ def _sync_lines(db: Session, ctx: TenantContext, a: PaymentApplication, previous
 def _previous(db: Session, a: PaymentApplication) -> PaymentApplication | None:
     return db.scalar(
         select(PaymentApplication)
-        .where(PaymentApplication.contract_id == a.contract_id, PaymentApplication.number < a.number)
+        .where(_same_target(a), PaymentApplication.number < a.number)
         .order_by(PaymentApplication.number.desc())
         .limit(1)
     )
@@ -195,19 +252,25 @@ def create(
     db: Session,
     ctx: TenantContext,
     project: Project,
-    contract_id: uuid.UUID,
+    contract_id: uuid.UUID | None,
     period_to: date,
     application_date: date | None,
+    commitment_id: uuid.UUID | None = None,
 ) -> PaymentApplication:
     ctx.require(P.PAYMENTS_EDIT)
     _assert_live(project)
-    contract = db.get(Contract, contract_id)
+    if (contract_id is None) == (commitment_id is None):
+        raise ValidationFailed("Give either a contract or a subcontract / purchase order")
+    contract: Contract | Commitment | None = (
+        db.get(Contract, contract_id) if contract_id else db.get(Commitment, commitment_id)
+    )
     if contract is None or contract.project_id != project.id:
-        raise NotFound("Contract not found")
+        raise NotFound("Contract not found" if contract_id else "Subcontract / purchase order not found")
     if contract.status != "executed":
         raise Conflict(
             "Payment applications can only be made against an executed contract", code="contract_not_executed"
         )
+    target_col = PaymentApplication.contract_id if contract_id else PaymentApplication.commitment_id
     application_date = application_date or date.today()
     if application_date > date.today():
         raise ValidationFailed(
@@ -215,7 +278,7 @@ def create(
         )
     open_app = db.scalar(
         select(PaymentApplication.number).where(
-            PaymentApplication.contract_id == contract.id, PaymentApplication.status.in_(("draft", "submitted"))
+            target_col == contract.id, PaymentApplication.status.in_(("draft", "submitted"))
         )
     )
     if open_app is not None:
@@ -225,7 +288,7 @@ def create(
         )
     previous = db.scalar(
         select(PaymentApplication)
-        .where(PaymentApplication.contract_id == contract.id)
+        .where(target_col == contract.id)
         .order_by(PaymentApplication.number.desc())
         .limit(1)
     )
@@ -250,7 +313,8 @@ def create(
         id=uuid.uuid4(),
         tenant_id=ctx.tenant_id,
         project_id=project.id,
-        contract_id=contract.id,
+        contract_id=contract_id,
+        commitment_id=commitment_id,
         number=(previous.number + 1) if previous else 1,
         currency=contract.currency,
         period_to=period_to,
@@ -271,7 +335,7 @@ def create(
         entity_type="payment_application",
         entity_id=a.id,
         project_id=project.id,
-        summary=f"{label(ctx.tenant.country_code)} {a.number} started on {contract.number}",
+        summary=f"{app_label(ctx, a, db=db)} started on {contract.number}",
     )
     return a
 
@@ -325,7 +389,7 @@ def update_header(
             entity_type="payment_application",
             entity_id=a.id,
             project_id=project.id,
-            summary=f"{label(ctx.tenant.country_code)} {a.number} updated",
+            summary=f"{app_label(ctx, a, db=db)} updated",
             changes=changes,
         )
 
@@ -367,7 +431,7 @@ def update_line(
             entity_type="payment_application",
             entity_id=a.id,
             project_id=project.id,
-            summary=f"{label(ctx.tenant.country_code)} {a.number}: {ln.item} {ln.description}"[:300],
+            summary=f"{app_label(ctx, a, db=db)}: {ln.item} {ln.description}"[:300],
             changes=changes,
         )
 
@@ -411,7 +475,7 @@ def submit(db: Session, ctx: TenantContext, project: Project, a: PaymentApplicat
         entity_type="payment_application",
         entity_id=a.id,
         project_id=project.id,
-        summary=f"{label(ctx.tenant.country_code)} {a.number} submitted",
+        summary=f"{app_label(ctx, a, db=db)} submitted",
         changes={"completed_to_date": t.completed_to_date, "retention": t.retention, "amount_due": t.amount_due},
     )
 
@@ -432,7 +496,7 @@ def return_to_draft(db: Session, ctx: TenantContext, project: Project, a: Paymen
         entity_type="payment_application",
         entity_id=a.id,
         project_id=project.id,
-        summary=f"{label(ctx.tenant.country_code)} {a.number} returned to draft",
+        summary=f"{app_label(ctx, a, db=db)} returned to draft",
     )
 
 
@@ -447,7 +511,10 @@ def certify(
     amount = data["certified_amount"] if data.get("certified_amount") is not None else a.amount_due
     assert amount is not None and a.amount_due is not None
     errors = []
-    if amount > a.amount_due:
+    if a.commitment_id and amount != a.amount_due:
+        errors.append({"field": "certified_amount", "message": "To certify a different amount, return the application "
+                       "to draft and adjust the lines, so cost and retention stay correct"})
+    elif amount > a.amount_due:
         errors.append({"field": "certified_amount", "message": "Cannot be more than the amount applied for"})
     if amount != a.amount_due and not (data.get("certification_note") or "").strip():
         errors.append(
@@ -466,6 +533,7 @@ def certify(
     a.status = "certified"
     a.version += 1
     db.flush()
+    posted = _post_cost(db, ctx, project, a) if a.commitment_id else ZERO
     audit.record(
         db,
         ctx.actor(),
@@ -473,9 +541,48 @@ def certify(
         entity_type="payment_application",
         entity_id=a.id,
         project_id=project.id,
-        summary=f"{label(ctx.tenant.country_code)} {a.number} certified",
-        changes={"applied_for": a.amount_due, "certified_amount": amount},
+        summary=f"{app_label(ctx, a, db=db)} certified",
+        changes={"applied_for": a.amount_due, "certified_amount": amount, **({"cost_posted": posted}
+                                                                             if a.commitment_id else {})},
     )
+
+
+def _post_cost(db: Session, ctx: TenantContext, project: Project, a: PaymentApplication) -> Decimal:
+    """Post the certified value of an incoming application to the cost ledger: per cost code, the increase in
+    completed-and-stored (gross, before retention — retention withheld is still a cost) since the previous
+    application. Returns the total posted."""
+    commitment = db.get(Commitment, a.commitment_id)
+    assert commitment is not None
+    previous = _previous(db, a)
+    prior_stored = {_key(ln): ln.materials_stored for ln in lines_of(db, previous)} if previous else {}
+    by_code: dict[uuid.UUID | None, Decimal] = {}
+    for ln in lines_of(db, a):
+        delta = ln.this_period + ln.materials_stored - prior_stored.get(_key(ln), ZERO)
+        if delta:
+            by_code[ln.cost_code_id] = by_code.get(ln.cost_code_id, ZERO) + delta
+    kind = "valuation" if ctx.tenant.country_code == "GB" else "application"
+    for code_id, amount in by_code.items():
+        if amount == 0:
+            continue
+        db.add(
+            CostTransaction(
+                id=uuid.uuid4(),
+                tenant_id=ctx.tenant_id,
+                project_id=project.id,
+                transaction_type="actual",
+                transaction_date=a.certified_date or date.today(),
+                description=f"{commitment.number} {commitment.title} — {kind} {a.number} certified"[:300],
+                reference=f"{commitment.number}-{a.number}"[:80],
+                amount=amount,
+                cost_code_id=code_id,
+                commitment_id=commitment.id,
+                vendor_company_id=commitment.vendor_company_id,
+                payment_application_id=a.id,
+                created_by_id=ctx.user_id,
+            )
+        )
+    db.flush()
+    return sum(by_code.values(), ZERO)
 
 
 def record_payment(
@@ -509,7 +616,7 @@ def record_payment(
         entity_type="payment_application",
         entity_id=a.id,
         project_id=project.id,
-        summary=f"{label(ctx.tenant.country_code)} {a.number} payment recorded",
+        summary=f"{app_label(ctx, a, db=db)} payment recorded",
         changes={"certified_amount": a.certified_amount, "paid_amount": amount},
     )
 
@@ -523,7 +630,7 @@ def delete_draft(db: Session, ctx: TenantContext, project: Project, a: PaymentAp
         entity_type="payment_application",
         entity_id=a.id,
         project_id=project.id,
-        summary=f"Draft {label(ctx.tenant.country_code).lower()} {a.number} deleted",
+        summary=f"Draft {app_label(ctx, a, db=db)} deleted",
     )
     db.delete(a)
     db.flush()
@@ -549,7 +656,11 @@ def billed_to_date(db: Session, project_id: uuid.UUID) -> Decimal | None:
     """Gross completed and stored to date on the latest submitted application of each contract (None if none)."""
     latest = (
         select(PaymentApplication)
-        .where(PaymentApplication.project_id == project_id, PaymentApplication.status != "draft")
+        .where(
+            PaymentApplication.project_id == project_id,
+            PaymentApplication.status != "draft",
+            PaymentApplication.contract_id.is_not(None),
+        )
         .distinct(PaymentApplication.contract_id)
         .order_by(PaymentApplication.contract_id, PaymentApplication.number.desc())
     )
@@ -567,7 +678,7 @@ def earned_revenue(f: Forecast) -> Decimal | None:
 
 def billing_summary(db: Session, ctx: TenantContext, project: Project) -> dict[str, Any]:
     ctx.require(P.PAYMENTS_VIEW)
-    apps = list_for_project(db, ctx, project)
+    apps = list_for_project(db, ctx, project, "outgoing")
     forecast = db.scalar(
         select(Forecast)
         .where(Forecast.project_id == project.id, Forecast.status == "approved")
@@ -579,13 +690,6 @@ def billing_summary(db: Session, ctx: TenantContext, project: Project) -> dict[s
     over = under = None
     if billed is not None and earned is not None:
         over, under = calc.billing_position(billed, earned)
-    retention_held = ZERO
-    latest_seen: set[uuid.UUID] = set()
-    for a in apps:  # ordered by contract, number desc: first per contract is the latest
-        if a.contract_id in latest_seen or a.status == "draft":
-            continue
-        latest_seen.add(a.contract_id)
-        retention_held += a.retention_to_date or ZERO
     return {
         "currency": project.currency,
         "billed_to_date": billed,
@@ -593,6 +697,22 @@ def billing_summary(db: Session, ctx: TenantContext, project: Project) -> dict[s
         "forecast_period": forecast.period if forecast else None,
         "over_billed": over,
         "under_billed": under,
+        **_position(apps),
+        "subcontract": _position(list_for_project(db, ctx, project, "incoming")),
+    }
+
+
+def _position(apps: list[PaymentApplication]) -> dict[str, Any]:
+    """Certified, paid, outstanding, awaiting certification, retention held, overdue — for one direction."""
+    retention_held = ZERO
+    latest_seen: set[uuid.UUID] = set()
+    for a in apps:  # ordered by target, number desc: the first per target is the latest
+        target = a.contract_id or a.commitment_id
+        if target in latest_seen or a.status == "draft":
+            continue
+        latest_seen.add(target)  # type: ignore[arg-type]
+        retention_held += a.retention_to_date or ZERO
+    return {
         "certified_to_date": sum((a.certified_amount or ZERO for a in apps if a.status in ("certified", "paid")), ZERO),
         "paid_to_date": sum((a.paid_amount or ZERO for a in apps if a.status == "paid"), ZERO),
         "outstanding": sum((outstanding(a) for a in apps), ZERO),

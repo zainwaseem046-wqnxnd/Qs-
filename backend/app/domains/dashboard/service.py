@@ -87,6 +87,8 @@ class PaymentTotals:
     over_billed: Decimal
     under_billed: Decimal
     projects_billed: int  # live projects with a submitted application and an approved forecast
+    payable_outstanding: Decimal  # certified subcontractor / supplier applications not yet paid
+    payable_overdue_count: int
 
 
 UNAVAILABLE_PHASE_2 = ["Cash flow"]
@@ -243,7 +245,8 @@ def _payment_totals(db: Session, ctx: TenantContext) -> list[PaymentTotals]:
         db.scalars(
             select(PaymentApplication)
             .where(PaymentApplication.project_id.in_(projects), PaymentApplication.status != "draft")
-            .order_by(PaymentApplication.contract_id, PaymentApplication.number.desc())
+            .order_by(PaymentApplication.contract_id, PaymentApplication.commitment_id,
+                      PaymentApplication.number.desc())
         )
     )
     forecasts = {
@@ -261,7 +264,12 @@ def _payment_totals(db: Session, ctx: TenantContext) -> list[PaymentTotals]:
     seen: set[object] = set()
     for a in apps:
         t = acc.setdefault(projects[a.project_id], {"outstanding": zero, "overdue": 0, "awaiting": zero,
-                                                    "retention": zero, "over": zero, "under": zero, "n": 0})
+                                                    "retention": zero, "over": zero, "under": zero, "n": 0,
+                                                    "payable": zero, "payable_overdue": 0})
+        if a.commitment_id:  # incoming: what we owe subcontractors / suppliers
+            t["payable"] += pay.outstanding(a)
+            t["payable_overdue"] += 1 if pay.is_overdue(a) else 0
+            continue
         t["outstanding"] += pay.outstanding(a)
         t["overdue"] += 1 if pay.is_overdue(a) else 0
         if a.status == "submitted":
@@ -282,7 +290,7 @@ def _payment_totals(db: Session, ctx: TenantContext) -> list[PaymentTotals]:
         t["n"] += 1
     return [
         PaymentTotals(c, t["outstanding"], int(t["overdue"]), t["awaiting"], t["retention"], t["over"], t["under"],
-                      int(t["n"]))  # type: ignore[arg-type]
+                      int(t["n"]), t["payable"], int(t["payable_overdue"]))  # type: ignore[arg-type]
         for c, t in sorted(acc.items())
     ]
 

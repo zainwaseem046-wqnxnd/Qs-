@@ -46,6 +46,7 @@ class TransactionOut(ApiModel):
     reverses_id: uuid.UUID | None
     reversed: bool
     imported: bool
+    from_application: bool = False  # posted automatically from a certified subcontract application
     created_at: datetime
 
 

@@ -96,6 +96,10 @@ class CostTransaction(UUIDPrimaryKey, Base):
     import_batch_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("cost_import_batches.id", ondelete="RESTRICT")
     )
+    # Posted automatically when an incoming (subcontractor / supplier) application is certified.
+    payment_application_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("payment_applications.id", ondelete="RESTRICT"), index=True
+    )
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )

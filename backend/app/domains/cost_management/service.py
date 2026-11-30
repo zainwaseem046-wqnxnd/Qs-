@@ -168,6 +168,11 @@ def reverse(db: Session, ctx: TenantContext, project: Project, tx: CostTransacti
         )
     if db.scalar(select(CostTransaction.id).where(CostTransaction.reverses_id == tx.id)):
         raise Conflict("This entry has already been reversed", code="already_reversed")
+    if tx.payment_application_id is not None:
+        raise Conflict(
+            "This cost was posted from a certified subcontract application; correct it on the next application",
+            code="posted_from_application",
+        )
     rev = CostTransaction(
         id=uuid.uuid4(),
         tenant_id=ctx.tenant_id,

@@ -73,6 +73,9 @@ def payment_export(app_id: uuid.UUID, db: DB, ctx: Ctx, fmt: Fmt = "pdf") -> Res
     service.log_export(db, ctx, r.title, fmt, project.id, "payment_application", a.id)
     db.commit()
     kind = "valuation" if ctx.tenant.country_code == "GB" else "pay-application"
+    if a.commitment_id:
+        sub = payments.target_of(db, a).obj.number
+        return _send(r, fmt, service.filename(project.number, sub, f"{kind.split('-')[-1]}-{a.number}", ext=fmt))
     return _send(r, fmt, service.filename(project.number, f"{kind}-{a.number}", ext=fmt))
 
 

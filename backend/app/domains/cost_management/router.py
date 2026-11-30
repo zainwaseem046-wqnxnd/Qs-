@@ -58,6 +58,7 @@ def _tx_out(db: Any, txs: list[CostTransaction]) -> list[TransactionOut]:
             reverses_id=t.reverses_id,
             reversed=t.id in reversed_ids,
             imported=t.import_batch_id is not None,
+            from_application=t.payment_application_id is not None,
             created_at=t.created_at,
             cost_code=CostCodeRef.model_validate(codes[t.cost_code_id]) if t.cost_code_id in codes else None,
             commitment_number=coms.get(t.commitment_id) if t.commitment_id else None,

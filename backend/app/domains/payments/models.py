@@ -1,4 +1,7 @@
-"""Payment applications (US) / interim valuations (UK) against an executed prime contract.
+"""Payment applications (US) / interim valuations (UK).
+
+Outgoing: against an executed prime contract (we bill the client). Incoming: against an executed subcontract or
+purchase order (a subcontractor / supplier bills us); certifying an incoming application posts its cost to the ledger.
 
 Lifecycle: draft <-> submitted -> certified -> paid. Lines and claim figures are editable only in draft; on
 submission the summary figures are snapshotted. Certification records what the certifier (architect, contract
@@ -25,6 +28,8 @@ class PaymentApplication(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "payment_applications"
     __table_args__ = (
         UniqueConstraint("contract_id", "number"),
+        UniqueConstraint("commitment_id", "number"),
+        CheckConstraint("(contract_id IS NULL) <> (commitment_id IS NULL)", name="one_target"),
         CheckConstraint("status IN ('draft', 'submitted', 'certified', 'paid')", name="status_valid"),
         CheckConstraint("retention_percent BETWEEN 0 AND 100", name="retention_range"),
         CheckConstraint("number >= 1", name="number_positive"),
@@ -39,8 +44,11 @@ class PaymentApplication(UUIDPrimaryKey, Timestamps, Base):
     project_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    contract_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("contracts.id", ondelete="RESTRICT"), nullable=False, index=True
+    contract_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contracts.id", ondelete="RESTRICT"), index=True
+    )
+    commitment_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("commitments.id", ondelete="RESTRICT"), index=True
     )
     number: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", server_default="draft")
@@ -80,13 +88,14 @@ class PaymentApplication(UUIDPrimaryKey, Timestamps, Base):
 
 
 class PaymentApplicationLine(UUIDPrimaryKey, Timestamps, Base):
-    """One schedule-of-values line: a contract line or an approved change order (see calc.py for columns)."""
+    """One schedule-of-values line: a contract line, a commitment line or an approved change order (see calc.py)."""
 
     __tablename__ = "payment_application_lines"
     __table_args__ = (
-        CheckConstraint("(contract_line_id IS NULL) <> (change_order_id IS NULL)", name="one_source"),
+        CheckConstraint("num_nonnulls(contract_line_id, change_order_id, commitment_line_id) = 1", name="one_source"),
         UniqueConstraint("application_id", "contract_line_id"),
         UniqueConstraint("application_id", "change_order_id"),
+        UniqueConstraint("application_id", "commitment_line_id"),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -101,6 +110,9 @@ class PaymentApplicationLine(UUIDPrimaryKey, Timestamps, Base):
     )
     change_order_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("change_orders.id", ondelete="RESTRICT")
+    )
+    commitment_line_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("commitment_lines.id", ondelete="RESTRICT")
     )
     cost_code_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("cost_codes.id", ondelete="RESTRICT")
