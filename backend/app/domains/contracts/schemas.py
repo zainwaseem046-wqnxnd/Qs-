@@ -92,6 +92,15 @@ class StatusIn(InputModel):
     version: int = Field(ge=1)
 
 
+class MilestonesIn(InputModel):
+    """Practical / substantial completion and end of the defects (rectification) period. Omit
+    defects_end_date to default it from the contract's defects period."""
+
+    version: int = Field(ge=1)
+    practical_completion_date: date | None = None
+    defects_end_date: date | None = None
+
+
 class ContractLineIn(InputModel):
     cost_code_id: uuid.UUID | None = None
     description: str = Field(min_length=1, max_length=300)
@@ -155,6 +164,8 @@ class _TermsOut(ApiModel):
     executed_date: date | None
     executed_at: datetime | None
     closed_at: datetime | None
+    practical_completion_date: date | None
+    defects_end_date: date | None
     version: int
     created_at: datetime
     updated_at: datetime

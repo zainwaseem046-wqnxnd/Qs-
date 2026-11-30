@@ -7015,6 +7015,75 @@
     }
    }
   },
+  "/api/v1/contracts/{record_id}/milestones": {
+   "put": {
+    "tags": [
+     "contracts"
+    ],
+    "summary": "Milestones Contracts",
+    "operationId": "milestones_contracts_api_v1_contracts__record_id__milestones_put",
+    "parameters": [
+     {
+      "name": "record_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Record Id"
+      }
+     },
+     {
+      "name": "x-tenant-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Tenant-Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MilestonesIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ContractOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/contracts/{record_id}/void": {
    "post": {
     "tags": [
@@ -7740,6 +7809,75 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/StatusIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CommitmentOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/commitments/{record_id}/milestones": {
+   "put": {
+    "tags": [
+     "contracts"
+    ],
+    "summary": "Milestones Commitments",
+    "operationId": "milestones_commitments_api_v1_commitments__record_id__milestones_put",
+    "parameters": [
+     {
+      "name": "record_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Record Id"
+      }
+     },
+     {
+      "name": "x-tenant-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Tenant-Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MilestonesIn"
        }
       }
      }
@@ -9795,6 +9933,69 @@
     }
    }
   },
+  "/api/v1/projects/{project_id}/retention": {
+   "get": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Retention Register",
+    "operationId": "retention_register_api_v1_projects__project_id__retention_get",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "x-tenant-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Tenant-Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RetentionRow"
+         },
+         "title": "Response Retention Register Api V1 Projects  Project Id  Retention Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/projects/{project_id}/billing-summary": {
    "get": {
     "tags": [
@@ -11141,6 +11342,16 @@
        }
       ],
       "title": "Application Date"
+     },
+     "retention_release": {
+      "type": "string",
+      "enum": [
+       "none",
+       "half",
+       "full"
+      ],
+      "title": "Retention Release",
+      "default": "none"
      }
     },
     "additionalProperties": false,
@@ -11317,6 +11528,25 @@
       "type": "string",
       "title": "Retention Percent"
      },
+     "contract_retention_percent": {
+      "type": "string",
+      "title": "Contract Retention Percent"
+     },
+     "reference_retention_percent": {
+      "type": "string",
+      "title": "Reference Retention Percent"
+     },
+     "retention_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retention Note"
+     },
      "notes": {
       "anyOf": [
        {
@@ -11434,6 +11664,9 @@
      "outstanding",
      "is_overdue",
      "retention_percent",
+     "contract_retention_percent",
+     "reference_retention_percent",
+     "retention_note",
      "notes",
      "submitted_at",
      "certified_date",
@@ -11718,6 +11951,18 @@
        }
       ],
       "title": "Retention Percent"
+     },
+     "retention_note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retention Note"
      },
      "notes": {
       "anyOf": [
@@ -13423,6 +13668,30 @@
       ],
       "title": "Closed At"
      },
+     "practical_completion_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Practical Completion Date"
+     },
+     "defects_end_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Defects End Date"
+     },
      "version": {
       "type": "integer",
       "title": "Version"
@@ -13497,6 +13766,8 @@
      "executed_date",
      "executed_at",
      "closed_at",
+     "practical_completion_date",
+     "defects_end_date",
      "version",
      "created_at",
      "updated_at",
@@ -14736,6 +15007,30 @@
       ],
       "title": "Closed At"
      },
+     "practical_completion_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Practical Completion Date"
+     },
+     "defects_end_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Defects End Date"
+     },
      "version": {
       "type": "integer",
       "title": "Version"
@@ -14861,6 +15156,8 @@
      "executed_date",
      "executed_at",
      "closed_at",
+     "practical_completion_date",
+     "defects_end_date",
      "version",
      "created_at",
      "updated_at",
@@ -17861,6 +18158,46 @@
     ],
     "title": "MfaVerifyRequest"
    },
+   "MilestonesIn": {
+    "properties": {
+     "version": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Version"
+     },
+     "practical_completion_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Practical Completion Date"
+     },
+     "defects_end_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Defects End Date"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "version"
+    ],
+    "title": "MilestonesIn",
+    "description": "Practical / substantial completion and end of the defects (rectification) period. Omit\ndefects_end_date to default it from the contract's defects period."
+   },
    "Page_AuditEventOut_": {
     "properties": {
      "items": {
@@ -19337,6 +19674,134 @@
      "new_password"
     ],
     "title": "ResetPasswordRequest"
+   },
+   "RetentionRow": {
+    "properties": {
+     "direction": {
+      "type": "string",
+      "title": "Direction"
+     },
+     "target_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Target Id"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "counterparty": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Counterparty"
+     },
+     "contract_rate": {
+      "type": "string",
+      "title": "Contract Rate"
+     },
+     "current_rate": {
+      "type": "string",
+      "title": "Current Rate"
+     },
+     "held": {
+      "type": "string",
+      "title": "Held"
+     },
+     "released": {
+      "type": "string",
+      "title": "Released"
+     },
+     "latest_application_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Latest Application Id"
+     },
+     "latest_application": {
+      "type": "string",
+      "title": "Latest Application"
+     },
+     "practical_completion_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Practical Completion Date"
+     },
+     "defects_end_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Defects End Date"
+     },
+     "next_release": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Release"
+     },
+     "next_release_due": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Release Due"
+     },
+     "release_overdue": {
+      "type": "boolean",
+      "title": "Release Overdue"
+     }
+    },
+    "type": "object",
+    "required": [
+     "direction",
+     "target_id",
+     "number",
+     "title",
+     "counterparty",
+     "contract_rate",
+     "current_rate",
+     "held",
+     "released",
+     "latest_application_id",
+     "latest_application",
+     "practical_completion_date",
+     "defects_end_date",
+     "next_release",
+     "next_release_due",
+     "release_overdue"
+    ],
+    "title": "RetentionRow"
    },
    "ReverseIn": {
     "properties": {

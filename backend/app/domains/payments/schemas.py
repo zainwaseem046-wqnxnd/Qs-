@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -16,6 +17,7 @@ class ApplicationCreate(InputModel):
     commitment_id: uuid.UUID | None = None
     period_to: date
     application_date: date | None = None
+    retention_release: Literal["none", "half", "full"] = "none"
 
 
 class ApplicationUpdate(InputModel):
@@ -26,6 +28,7 @@ class ApplicationUpdate(InputModel):
     final_payment_date: date | None = None
     pay_less_notice_date: date | None = None
     retention_percent: Percent | None = None
+    retention_note: str | None = Field(default=None, max_length=2000)
     notes: str | None = Field(default=None, max_length=5000)
 
 
@@ -120,6 +123,9 @@ class ApplicationSummary(ApiModel):
 
 class ApplicationOut(ApplicationSummary):
     retention_percent: DecimalOut
+    contract_retention_percent: DecimalOut
+    reference_retention_percent: DecimalOut  # previous application's rate (or the contract's on the first)
+    retention_note: str | None
     notes: str | None
     submitted_at: datetime | None
     certified_date: date | None
@@ -156,3 +162,22 @@ class BillingSummaryOut(ApiModel):
     retention_held: DecimalOut
     overdue_count: int
     subcontract: PositionOut
+
+
+class RetentionRow(ApiModel):
+    direction: str
+    target_id: uuid.UUID
+    number: str
+    title: str
+    counterparty: str | None
+    contract_rate: DecimalOut
+    current_rate: DecimalOut
+    held: DecimalOut
+    released: DecimalOut
+    latest_application_id: uuid.UUID
+    latest_application: str
+    practical_completion_date: date | None
+    defects_end_date: date | None
+    next_release: str | None
+    next_release_due: date | None
+    release_overdue: bool

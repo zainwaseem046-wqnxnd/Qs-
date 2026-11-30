@@ -192,6 +192,42 @@ function TermsDialog({ kind, record, open, onOpenChange, onSaved }: { kind: Cont
   );
 }
 
+function MilestonesDialog({ kind, record, open, onOpenChange, onSaved }: { kind: ContractKind; record: ContractRecord; open: boolean; onOpenChange: (o: boolean) => void; onSaved: (r: ContractRecord) => void }) {
+  const t = terms();
+  const uk = t.retainage === "Retention";
+  const [pc, setPc] = useState("");
+  const [de, setDe] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setPc(record.practical_completion_date ?? ""); setDe(record.defects_end_date ?? ""); setError(null); } }, [open, record.practical_completion_date, record.defects_end_date]);
+  const save = async () => {
+    setError(null);
+    if (!pc) return setError("Enter the completion date");
+    setBusy(true);
+    try {
+      const body: Record<string, unknown> = { version: record.version, practical_completion_date: pc };
+      if (de) body.defects_end_date = de;
+      onSaved(await api<ContractRecord>(`/${kind}/${record.id}/milestones`, { method: "PUT", body }));
+      onOpenChange(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title="Record completion dates"
+      description={`Leave the end date blank to calculate it from the ${uk ? "rectification" : "warranty"} period in the contract terms.`}
+      footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button loading={busy} onClick={save}>Save</Button></>}>
+      <div className="space-y-4">
+        {error && <Alert tone="danger">{error}</Alert>}
+        <Field label={uk ? "Practical completion" : "Substantial completion"} required>{(p) => <Input {...p} type="date" max={today()} value={pc} onChange={(e) => setPc(e.target.value)} />}</Field>
+        <Field label={uk ? "End of rectification period" : "End of warranty period"}>{(p) => <Input {...p} type="date" value={de} onChange={(e) => setDe(e.target.value)} />}</Field>
+      </div>
+    </Dialog>
+  );
+}
+
 export function ContractDetail({ kind, id }: { kind: ContractKind; id: string }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -206,6 +242,7 @@ export function ContractDetail({ kind, id }: { kind: ContractKind; id: string })
   const [execOpen, setExecOpen] = useState(false);
   const [execDate, setExecDate] = useState(today());
   const [execError, setExecError] = useState<string | null>(null);
+  const [milestonesOpen, setMilestonesOpen] = useState(false);
   const q = useQuery({ queryKey: [kind, "detail", id], queryFn: () => api<ContractRecord>(`/${kind}/${id}`) });
   const codes = useQuery({ queryKey: ["cost-codes", q.data?.cost_code_set_id, false], queryFn: () => api<CostCode[]>(`/cost-code-sets/${q.data!.cost_code_set_id}/codes`), enabled: !!q.data?.cost_code_set_id && q.data.is_editable });
   const apply = (r: ContractRecord) => {
@@ -296,6 +333,18 @@ export function ContractDetail({ kind, id }: { kind: ContractKind; id: string })
               )}
             </CardBody>
           </Card>
+          {r.status !== "draft" && r.status !== "void" && (
+            <Card>
+              <CardHeader title="Completion" description={`Drives ${t.retainage.toLowerCase()} release`}
+                actions={r.status === "executed" && r.can_execute ? <Button size="sm" variant="secondary" onClick={() => setMilestonesOpen(true)}>Record dates</Button> : undefined} />
+              <CardBody>
+                <DescriptionList columns={1} items={[
+                  { label: t.retainage === "Retention" ? "Practical completion" : "Substantial completion", value: formatDate(r.practical_completion_date) },
+                  { label: t.retainage === "Retention" ? "End of rectification period" : "End of warranty period", value: formatDate(r.defects_end_date) },
+                ]} />
+              </CardBody>
+            </Card>
+          )}
           <Card>
             <CardHeader title="Terms" />
             <CardBody>
@@ -337,6 +386,7 @@ export function ContractDetail({ kind, id }: { kind: ContractKind; id: string })
           />
         </div>
       )}
+      <MilestonesDialog kind={kind} record={r} open={milestonesOpen} onOpenChange={setMilestonesOpen} onSaved={(x) => { apply(x); notify("Completion dates saved"); }} />
       <LineDialog kind={kind} record={r} line={editingLine} open={lineOpen} onOpenChange={setLineOpen} codes={codes.data ?? []} onSaved={(x) => { apply(x); notify(editingLine ? "Line saved" : "Line added"); }} />
       <TermsDialog kind={kind} record={r} open={termsOpen} onOpenChange={setTermsOpen} onSaved={(x) => { apply(x); notify("Terms saved"); }} />
       <Dialog open={execOpen} onOpenChange={setExecOpen} title={`Execute ${r.number}`} description={`Records the signed ${isPrime ? "contract sum" : "commitment value"} of ${formatMoney(r.current_total, c)} and locks terms and lines.`}

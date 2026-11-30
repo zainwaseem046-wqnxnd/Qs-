@@ -229,6 +229,19 @@ consistent. Client billing figures (billed to date, over/under billing) use outg
 (owed to subcontractors, retention held from them) use incoming only. **No double counting:** do not also import
 the same subcontractor invoices from accounting; entries posted from applications are marked in the ledger.
 
+### ADR-031 Retention release by rate, with a reason, driven by completion dates
+**Decision:** retention is released the way G702/JCT practice does it — a later application carries a lower
+retention rate (half at practical/substantial completion, nil at the end of the defects/warranty period), and the
+difference flows through "total earned less retention" into the amount due. No separate release documents and no
+manual cash entries, so the arithmetic stays the single engine already tested. Rules: the rate can never exceed the
+contract rate; any rate different from the previous application's (or the contract's on the first) needs a reason,
+which is frozen with the claim. Practical/substantial completion and the defects/warranty end date are recorded on
+executed contracts and commitments outside the frozen terms (they are events after signing; `contracts.execute` /
+`commitments.execute` permission); the end date defaults to completion + the contract's defects period. Starting
+an application with "release half" or "release the remainder" requires those dates. The **retention register**
+shows, per contract and subcontract, the rate now, retention held, retention released (= full-rate retention on the
+same work − held, exact) and the next release step with its due date and an overdue flag.
+
 ### ADR-016 Dashboard never estimates unavailable metrics
 **Decision:** commercial metrics needing Phase 2 data are listed as unavailable with the reason, instead of
 being approximated from contract values.

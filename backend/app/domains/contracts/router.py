@@ -24,6 +24,7 @@ from app.domains.contracts.schemas import (
     ExecuteIn,
     LineOut,
     ListItem,
+    MilestonesIn,
     StatusIn,
 )
 from app.domains.cost_codes.schemas import CostCodeRef
@@ -84,6 +85,8 @@ def _out(db: Any, ctx: TenantContext, kind: service.Kind, obj: Any, project: Pro
             "executed_date",
             "executed_at",
             "closed_at",
+            "practical_completion_date",
+            "defects_end_date",
             "version",
             "created_at",
             "updated_at",
@@ -221,6 +224,14 @@ def _register(kind: service.Kind, path: str, create_in: type, update_in: type, l
     def close(record_id: uuid.UUID, body: StatusIn, db: DB, ctx: Ctx):  # type: ignore[no-untyped-def]
         obj, project = service.get_record(db, ctx, kind, record_id)
         service.set_status(db, ctx, kind, project, obj, body.version, "closed")
+        db.commit()
+        return _out(db, ctx, kind, obj, project)
+
+    @router.put(f"/{path}/{{record_id}}/milestones", response_model=out, name=f"milestones_{path}")
+    def milestones(record_id: uuid.UUID, body: MilestonesIn, db: DB, ctx: Ctx):  # type: ignore[no-untyped-def]
+        obj, project = service.get_record(db, ctx, kind, record_id)
+        service.set_milestones(db, ctx, kind, project, obj, body.version,
+                               body.model_dump(exclude_unset=True, exclude={"version"}))
         db.commit()
         return _out(db, ctx, kind, obj, project)
 

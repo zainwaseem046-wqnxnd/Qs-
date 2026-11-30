@@ -197,6 +197,14 @@ summarised in §6.
 | SP-3 | Cost posting | Certification posts gross value by cost code to the ledger, linked and not reversible by hand | ✅ tested (API + e2e) |
 | SP-4 | Payables | Owed to subcontractors, overdue, retention held from them — project and dashboard | ✅ tested |
 
+## 5i. Stage A.3 requirements (Retention release) — delivered
+
+| ID | Requirement | Acceptance criteria | Status |
+|---|---|---|---|
+| RT-1 | Completion dates | Practical/substantial completion and defects/warranty end on executed contracts and subcontracts; end defaults from the defects period; validation; audit | ✅ tested |
+| RT-2 | Release | Half at completion, remainder at end of defects; rate never above contract rate; reason required for any rate change; frozen once submitted | ✅ tested incl. SQL-level freeze |
+| RT-3 | Register | Held, released, next release with due date and overdue flag — both client and subcontract sides | ✅ tested (API + e2e) |
+
 ## 6. Later phases (summary)
 
 * **Phase 2 — Commercial core:** cost codes (customer-licensed classifications), estimating with full line

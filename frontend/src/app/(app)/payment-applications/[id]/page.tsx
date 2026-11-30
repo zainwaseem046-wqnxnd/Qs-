@@ -17,7 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
-import { decimalError } from "@/lib/decimal";
+import { compareDecimal, decimalError } from "@/lib/decimal";
 import { formatDate, formatDateTime, P } from "@/lib/hooks";
 import { formatMoney, formatPercent } from "@/lib/money";
 import { region, terms } from "@/lib/region";
@@ -96,21 +96,22 @@ function LineDialog({ a, line, onSaved, onClose }: { a: PaymentApplicationDetail
 function HeaderForm({ a, onSaved }: { a: PaymentApplicationDetail; onSaved: (x: PaymentApplicationDetail) => void }) {
   const { notify } = useToast();
   const uk = region() === "GB";
-  const [f, setF] = useState({ period_to: "", application_date: "", due_date: "", final_payment_date: "", pay_less_notice_date: "", retention_percent: "", notes: "" });
+  const [f, setF] = useState({ period_to: "", application_date: "", due_date: "", final_payment_date: "", pay_less_notice_date: "", retention_percent: "", retention_note: "", notes: "" });
   useEffect(() => {
-    setF({ period_to: a.period_to, application_date: a.application_date, due_date: a.due_date ?? "", final_payment_date: a.final_payment_date ?? "", pay_less_notice_date: a.pay_less_notice_date ?? "", retention_percent: a.retention_percent, notes: a.notes ?? "" });
+    setF({ period_to: a.period_to, application_date: a.application_date, due_date: a.due_date ?? "", final_payment_date: a.final_payment_date ?? "", pay_less_notice_date: a.pay_less_notice_date ?? "", retention_percent: a.retention_percent, retention_note: a.retention_note ?? "", notes: a.notes ?? "" });
   }, [a.id, a.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = useMutation({
     mutationFn: () => api<PaymentApplicationDetail>(`/payment-applications/${a.id}`, { method: "PATCH", body: {
       version: a.version, period_to: f.period_to, application_date: f.application_date, due_date: f.due_date || null,
       final_payment_date: f.final_payment_date || null, pay_less_notice_date: f.pay_less_notice_date || null,
-      retention_percent: strip(f.retention_percent), notes: f.notes.trim() || null,
+      retention_percent: strip(f.retention_percent), retention_note: f.retention_note.trim() || null, notes: f.notes.trim() || null,
     } }),
     onSuccess: (x) => { onSaved(x); notify("Details saved"); },
     onError: (err) => notify(msg(err), "danger"),
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const retErr = decimalError(f.retention_percent, 2, { required: true, max: "100", label: terms().retainage });
+  const rateChanged = !retErr && compareDecimal(strip(f.retention_percent), a.reference_retention_percent) !== 0;
   return (
     <CardBody className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -121,6 +122,9 @@ function HeaderForm({ a, onSaved }: { a: PaymentApplicationDetail; onSaved: (x: 
         {(uk || f.final_payment_date) && <Field label="Final date for payment">{(p) => <Input {...p} type="date" value={f.final_payment_date} onChange={set("final_payment_date")} />}</Field>}
         {(uk || f.pay_less_notice_date) && <Field label="Pay-less notice by" hint="Defaults to 5 days before the final date (JCT); check your contract">{(p) => <Input {...p} type="date" value={f.pay_less_notice_date} onChange={set("pay_less_notice_date")} />}</Field>}
       </div>
+      {(rateChanged || f.retention_note) && (
+        <Field label={`Reason for the ${terms().retainage.toLowerCase()} rate`} hint={`Previous rate ${formatPercent(a.reference_retention_percent)}; contract rate ${formatPercent(a.contract_retention_percent)}`} required>{(p) => <Input {...p} value={f.retention_note} onChange={set("retention_note")} maxLength={2000} placeholder="e.g. release of half at practical completion" />}</Field>
+      )}
       <Field label="Notes">{(p) => <Textarea {...p} rows={2} value={f.notes} onChange={set("notes")} maxLength={5000} />}</Field>
       <div className="flex justify-end"><Button variant="secondary" loading={save.isPending} disabled={!!retErr} onClick={() => save.mutate()}>Save details</Button></div>
     </CardBody>
@@ -299,6 +303,7 @@ export default function PaymentApplicationPage() {
                   ...(a.final_payment_date || uk ? [{ label: "Final date for payment", value: formatDate(a.final_payment_date) }] : []),
                   ...(a.pay_less_notice_date || uk ? [{ label: "Pay-less notice by", value: formatDate(a.pay_less_notice_date) }] : []),
                   { label: `${terms().retainage} %`, value: formatPercent(a.retention_percent) },
+                  ...(a.retention_note ? [{ label: `${terms().retainage} note`, value: a.retention_note }] : []),
                   ...(a.certified_amount ? [{ label: "Certified", value: <span className="num">{formatMoney(a.certified_amount, c)} on {formatDate(a.certified_date)}</span> }] : []),
                   ...(a.certification_note ? [{ label: "Certifier's note", value: a.certification_note }] : []),
                   ...(a.paid_amount ? [{ label: "Paid", value: <span className="num">{formatMoney(a.paid_amount, c)} on {formatDate(a.paid_date)}{a.payment_reference ? ` · ${a.payment_reference}` : ""}</span> }] : []),

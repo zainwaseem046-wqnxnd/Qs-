@@ -18,6 +18,7 @@ from app.domains.payments.schemas import (
     LineOut,
     LineUpdate,
     PaymentIn,
+    RetentionRow,
     TotalsOut,
     VersionIn,
 )
@@ -65,6 +66,9 @@ def _out(db: Any, ctx: TenantContext, a: PaymentApplication, project: Project) -
     return ApplicationOut(
         **_summary_fields(db, ctx, a),
         retention_percent=a.retention_percent,
+        contract_retention_percent=service.target_of(db, a).obj.retention_percent or 0,
+        reference_retention_percent=service.reference_rate(db, a),
+        retention_note=a.retention_note,
         notes=a.notes,
         submitted_at=a.submitted_at,
         certified_date=a.certified_date,
@@ -103,6 +107,12 @@ def list_applications(
     return [ApplicationSummary(**_summary_fields(db, ctx, a)) for a in apps]
 
 
+@router.get("/projects/{project_id}/retention", response_model=list[RetentionRow])
+def retention_register(project_id: uuid.UUID, db: DB, ctx: Ctx) -> list[RetentionRow]:
+    project = get_project(db, ctx, project_id)
+    return [RetentionRow(**r) for r in service.retention_register(db, ctx, project)]
+
+
 @router.get("/projects/{project_id}/billing-summary", response_model=BillingSummaryOut)
 def billing_summary(project_id: uuid.UUID, db: DB, ctx: Ctx) -> BillingSummaryOut:
     project = get_project(db, ctx, project_id)
@@ -113,7 +123,8 @@ def billing_summary(project_id: uuid.UUID, db: DB, ctx: Ctx) -> BillingSummaryOu
 def create_application(project_id: uuid.UUID, body: ApplicationCreate, db: DB, ctx: Ctx) -> ApplicationOut:
     project = get_project(db, ctx, project_id)
     a = service.create(
-        db, ctx, project, body.contract_id, body.period_to, body.application_date, commitment_id=body.commitment_id
+        db, ctx, project, body.contract_id, body.period_to, body.application_date, commitment_id=body.commitment_id,
+        retention_release=body.retention_release,
     )
     db.commit()
     return _out(db, ctx, a, project)

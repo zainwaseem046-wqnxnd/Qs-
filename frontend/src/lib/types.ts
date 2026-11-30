@@ -507,6 +507,8 @@ export interface ContractRecord {
   executed_date: string | null;
   executed_at: string | null;
   closed_at: string | null;
+  practical_completion_date: string | null;
+  defects_end_date: string | null;
   version: number;
   created_at: string;
   updated_at: string;
@@ -795,6 +797,9 @@ export interface PaymentTotals {
 
 export interface PaymentApplicationDetail extends PaymentApplicationSummary {
   retention_percent: string;
+  contract_retention_percent: string;
+  reference_retention_percent: string;
+  retention_note: string | null;
   notes: string | null;
   submitted_at: string | null;
   certified_date: string | null;
@@ -835,4 +840,23 @@ export interface DashboardPayments {
   projects_billed: number;
   payable_outstanding: string;
   payable_overdue_count: number;
+}
+
+export interface RetentionRow {
+  direction: "outgoing" | "incoming";
+  target_id: string;
+  number: string;
+  title: string;
+  counterparty: string | null;
+  contract_rate: string;
+  current_rate: string;
+  held: string;
+  released: string;
+  latest_application_id: string;
+  latest_application: string;
+  practical_completion_date: string | null;
+  defects_end_date: string | null;
+  next_release: string | null;
+  next_release_due: string | null;
+  release_overdue: boolean;
 }

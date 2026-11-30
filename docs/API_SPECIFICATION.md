@@ -111,7 +111,9 @@ cd backend && .venv/bin/python -c "import json; from app.main import create_app;
 | contracts | `POST` | `/api/v1/projects/{project_id}/commitments` | Create Commitments |
 | contracts | `POST` | `/api/v1/projects/{project_id}/contracts` | Create Contracts |
 | contracts | `PUT` | `/api/v1/commitments/{record_id}/lines/{line_id}` | Update Line Commitments |
+| contracts | `PUT` | `/api/v1/commitments/{record_id}/milestones` | Milestones Commitments |
 | contracts | `PUT` | `/api/v1/contracts/{record_id}/lines/{line_id}` | Update Line Contracts |
+| contracts | `PUT` | `/api/v1/contracts/{record_id}/milestones` | Milestones Contracts |
 | cost codes | `DELETE` | `/api/v1/cost-code-sets/{set_id}/codes/{code_id}` | Delete Code |
 | cost codes | `GET` | `/api/v1/cost-code-sets` | List Sets |
 | cost codes | `GET` | `/api/v1/cost-code-sets/templates` | Templates |
@@ -182,6 +184,7 @@ cd backend && .venv/bin/python -c "import json; from app.main import create_app;
 | payments | `GET` | `/api/v1/payment-applications/{app_id}` | Get Application |
 | payments | `GET` | `/api/v1/projects/{project_id}/billing-summary` | Billing Summary |
 | payments | `GET` | `/api/v1/projects/{project_id}/payment-applications` | List Applications |
+| payments | `GET` | `/api/v1/projects/{project_id}/retention` | Retention Register |
 | payments | `PATCH` | `/api/v1/payment-applications/{app_id}` | Update Application |
 | payments | `POST` | `/api/v1/payment-applications/{app_id}/certify` | Certify |
 | payments | `POST` | `/api/v1/payment-applications/{app_id}/payment` | Record Payment |

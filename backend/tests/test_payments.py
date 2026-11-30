@@ -174,7 +174,8 @@ def test_validation(job) -> None:  # type: ignore[no-untyped-def]
     assert bad.status_code == 422
     stale = owner.patch(f"/api/v1/payment-applications/{a['id']}", json={"version": a["version"] + 5, "notes": "x"})
     assert stale.status_code == 409 and stale.json()["error"]["code"] == "version_conflict"
-    ok = owner.patch(f"/api/v1/payment-applications/{a['id']}", json={"version": a["version"], "retention_percent": "2.5"})
+    ok = owner.patch(f"/api/v1/payment-applications/{a['id']}", json={"version": a["version"], "retention_percent": "2.5",
+                                                                      "retention_note": "Reduced by agreement"})
     assert ok.status_code == 200 and ok.json()["retention_percent"] == "2.50"
     a = act(owner, ok.json(), "submit").json()
     a = act(owner, a, "certify").json()

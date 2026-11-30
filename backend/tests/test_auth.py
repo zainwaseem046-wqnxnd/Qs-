@@ -5,6 +5,7 @@ import time
 import pyotp
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
 from tests.conftest import PASSWORD, register, unique_email
 
 
@@ -52,8 +53,11 @@ def test_login_success_and_failure_are_indistinguishable(client: TestClient) -> 
 
 def test_login_rate_limited(client: TestClient) -> None:
     acct = register(client)
+    # Fixed one-minute windows: more than twice the limit guarantees one window is exceeded even if the attempts
+    # straddle a minute boundary (12 attempts could split 6/6 and never trip a limit of 10).
+    attempts = 2 * get_settings().login_rate_limit_per_minute + 1
     codes = [client.post("/api/v1/auth/login", json={"email": acct.email, "password": "bad-password-xx"}).status_code
-             for _ in range(12)]
+             for _ in range(attempts)]
     assert 429 in codes
 
 

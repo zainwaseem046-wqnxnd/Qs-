@@ -17,9 +17,9 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { formatDate, P } from "@/lib/hooks";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, formatPercent } from "@/lib/money";
 import { terms } from "@/lib/region";
-import type { BillingSummary, ContractListItem, PaymentApplicationDetail, PaymentApplicationSummary, Project } from "@/lib/types";
+import type { BillingSummary, ContractListItem, PaymentApplicationDetail, PaymentApplicationSummary, Project, RetentionRow } from "@/lib/types";
 
 export const PAY_TONES = { draft: "neutral", submitted: "accent", certified: "warning", paid: "success" } as const;
 export const PAY_STATUS: Record<string, string> = { draft: "Draft", submitted: "Submitted", certified: "Certified", paid: "Paid" };
@@ -73,10 +73,11 @@ function NewApplicationDialog({ scope, open, onClose }: { scope: ListScope; open
   const [targetId, setTargetId] = useState("");
   const [periodTo, setPeriodTo] = useState(today());
   const [appDate, setAppDate] = useState(today());
+  const [release, setRelease] = useState("none");
   const [error, setError] = useState<string | null>(null);
   const chosen = targetId || executed[0]?.id;
   const create = useMutation({
-    mutationFn: () => api<PaymentApplicationDetail>(`/projects/${scope.projectId}/payment-applications`, { method: "POST", body: { [incoming ? "commitment_id" : "contract_id"]: chosen, period_to: periodTo, application_date: appDate } }),
+    mutationFn: () => api<PaymentApplicationDetail>(`/projects/${scope.projectId}/payment-applications`, { method: "POST", body: { [incoming ? "commitment_id" : "contract_id"]: chosen, period_to: periodTo, application_date: appDate, retention_release: release } }),
     onSuccess: (a) => {
       void qc.invalidateQueries({ queryKey: ["payment-applications", scope.projectId] });
       notify(`${a.label} started`);
@@ -104,6 +105,13 @@ function NewApplicationDialog({ scope, open, onClose }: { scope: ListScope; open
               <Field label={uk ? "Valuation date" : "Period to"} required>{(p) => <Input {...p} type="date" value={periodTo} onChange={(e) => setPeriodTo(e.target.value)} />}</Field>
               <Field label={incoming ? "Date received" : "Application date"} required>{(p) => <Input {...p} type="date" value={appDate} max={today()} onChange={(e) => setAppDate(e.target.value)} />}</Field>
             </div>
+            <Field label={t.retainage} hint="Releases need the completion dates recorded on the contract">{(p) => (
+              <Select {...p} value={release} onChange={(e) => setRelease(e.target.value)}>
+                <option value="none">Keep the current rate</option>
+                <option value="half">Release half ({uk ? "practical" : "substantial"} completion)</option>
+                <option value="full">Release the remainder (end of {uk ? "rectification" : "warranty"} period)</option>
+              </Select>
+            )}</Field>
           </>
         )}
       </div>
@@ -157,6 +165,38 @@ export function PaymentApplicationsList({ scope, title, description }: { scope: 
   );
 }
 
+export function RetentionRegister({ project }: { project: Project }) {
+  const q = useQuery({ queryKey: ["retention", project.id], queryFn: () => api<RetentionRow[]>(`/projects/${project.id}/retention`) });
+  const t = terms();
+  const c = project.currency;
+  if (q.isLoading || !q.data?.length) return null;
+  return (
+    <Card>
+      <CardHeader title={`${t.retainage} register`} description={`Held now, released so far (against the full contract rate on the same work) and the next release. Record completion dates on each contract to schedule releases.`} />
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <caption className="sr-only">{t.retainage} register</caption>
+          <thead><tr className="border-b border-border bg-surface-2/60 text-left text-xs font-semibold uppercase tracking-wide text-subtle">
+            <th className="px-4 py-2.5">Contract</th><th className="px-4 py-2.5">Side</th><th className="px-4 py-2.5 text-right">Rate</th><th className="px-4 py-2.5 text-right">Held</th><th className="px-4 py-2.5 text-right">Released</th><th className="px-4 py-2.5">Next release</th>
+          </tr></thead>
+          <tbody className="num">
+            {q.data.map((r) => (
+              <tr key={r.target_id} className="border-b border-border">
+                <td className="px-4 py-2.5 font-sans"><Link className="font-medium text-accent hover:underline" href={`/${r.direction === "incoming" ? "commitments" : "contracts"}/${r.target_id}`}>{r.number}</Link><span className="block text-xs text-subtle">{r.counterparty ?? r.title}</span></td>
+                <td className="px-4 py-2.5 font-sans text-xs">{r.direction === "incoming" ? "We hold (subcontractor)" : "Client holds"}</td>
+                <td className="px-4 py-2.5 text-right">{formatPercent(r.current_rate)}{r.current_rate !== r.contract_rate && <span className="block text-xs text-subtle">of {formatPercent(r.contract_rate)}</span>}</td>
+                <td className="px-4 py-2.5 text-right font-medium">{formatMoney(r.held, c)}</td>
+                <td className="px-4 py-2.5 text-right">{formatMoney(r.released, c)}</td>
+                <td className="px-4 py-2.5 font-sans">{r.next_release ? <span className={cn(r.release_overdue && "text-danger")}>{r.next_release} · {formatDate(r.next_release_due)}{r.release_overdue && <Badge tone="danger" className="ml-2">Due</Badge>}</span> : <span className="text-subtle">{r.held === "0.00" ? "Fully released" : "Completion not recorded"}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
 export function PaymentsPanel({ project }: { project: Project }) {
   const t = terms();
   const base = { projectId: project.id, archived: !!project.archived_at };
@@ -164,6 +204,7 @@ export function PaymentsPanel({ project }: { project: Project }) {
     <div className="space-y-6">
       <BillingSummaryCards project={project} />
       <PaymentApplicationsList scope={{ ...base, direction: "outgoing" }} title={`Client ${t.payApps.toLowerCase()}`} description="Applications to the client / employer for payment against the prime contract" />
+      <RetentionRegister project={project} />
       <PaymentApplicationsList scope={{ ...base, direction: "incoming" }} title="Subcontractor and supplier applications" description="Applications you receive against subcontracts and purchase orders. Certifying one posts its cost to the ledger." />
     </div>
   );

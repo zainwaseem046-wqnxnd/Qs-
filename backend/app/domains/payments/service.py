@@ -13,9 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import TenantContext
 from app.core.errors import Conflict, NotFound, ValidationFailed
-from app.core.money import round_money
+from app.core.money import percent_of, round_money
 from app.domains.audit import service as audit
 from app.domains.change_orders.models import ChangeOrder, ChangeOrderLine
+from app.domains.companies.models import Company
 from app.domains.contracts.models import Commitment, CommitmentLine, Contract, ContractLine
 from app.domains.cost_management.models import CostTransaction, Forecast
 from app.domains.payments import calc
@@ -31,8 +32,13 @@ HEADER_FIELDS = (
     "final_payment_date",
     "pay_less_notice_date",
     "retention_percent",
+    "retention_note",
     "notes",
 )
+RELEASE_NOTES = {
+    "half": "Release of half the retention at {completion} completion",
+    "full": "Release of the remaining retention at the end of the {period} period",
+}
 
 
 def _now() -> datetime:
@@ -256,6 +262,7 @@ def create(
     period_to: date,
     application_date: date | None,
     commitment_id: uuid.UUID | None = None,
+    retention_release: str = "none",
 ) -> PaymentApplication:
     ctx.require(P.PAYMENTS_EDIT)
     _assert_live(project)
@@ -309,6 +316,26 @@ def create(
     else:
         due = application_date + timedelta(days=contract.payment_terms_days or 30)
         final, pay_less = None, None
+    full_rate = contract.retention_percent or ZERO
+    rate = previous.retention_percent if previous else full_rate
+    note = None
+    if retention_release == "half":
+        if not contract.practical_completion_date:
+            raise ValidationFailed(
+                "Record practical completion on the contract before releasing half the retention",
+                details=[{"field": "retention_release", "message": "Practical completion not recorded"}],
+            )
+        rate = calc.round_pct(full_rate / 2)
+        uk = ctx.tenant.country_code == "GB"
+        note = RELEASE_NOTES["half"].format(completion="practical" if uk else "substantial")
+    elif retention_release == "full":
+        if not contract.defects_end_date:
+            raise ValidationFailed(
+                "Record the end of the defects period on the contract before releasing all retention",
+                details=[{"field": "retention_release", "message": "End of defects period not recorded"}],
+            )
+        rate = ZERO
+        note = RELEASE_NOTES["full"].format(period="defects" if ctx.tenant.country_code == "GB" else "warranty")
     a = PaymentApplication(
         id=uuid.uuid4(),
         tenant_id=ctx.tenant_id,
@@ -322,7 +349,8 @@ def create(
         due_date=due,
         final_payment_date=final,
         pay_less_notice_date=pay_less,
-        retention_percent=contract.retention_percent or ZERO,
+        retention_percent=rate,
+        retention_note=note,
         created_by_id=ctx.user_id,
     )
     db.add(a)
@@ -368,6 +396,12 @@ def update_header(
     if data.get("application_date") and data["application_date"] > date.today():
         raise ValidationFailed(
             "Invalid input", details=[{"field": "application_date", "message": "Cannot be in the future"}]
+        )
+    full_rate = target_of(db, a).obj.retention_percent or ZERO
+    if data.get("retention_percent") is not None and data["retention_percent"] > full_rate:
+        raise ValidationFailed(
+            "Invalid input",
+            details=[{"field": "retention_percent", "message": f"Cannot exceed the contract rate ({full_rate}%)"}],
         )
     due = data.get("due_date", a.due_date)
     final = data.get("final_payment_date", a.final_payment_date)
@@ -449,8 +483,19 @@ def sync_schedule(
     return added
 
 
+def reference_rate(db: Session, a: PaymentApplication) -> Decimal:
+    """The rate this application is compared against: the previous application's, or the contract's for the first."""
+    previous = _previous(db, a)
+    return previous.retention_percent if previous else (target_of(db, a).obj.retention_percent or ZERO)
+
+
 def submit(db: Session, ctx: TenantContext, project: Project, a: PaymentApplication, version: int) -> None:
     _assert_draft(ctx, project, a, version)
+    if a.retention_percent != reference_rate(db, a) and not (a.retention_note or "").strip():
+        raise ValidationFailed(
+            "Explain the change in the retention rate (for example, release at practical completion)",
+            details=[{"field": "retention_note", "message": "Required when the retention rate changes"}],
+        )
     result = compute(db, a)
     bad = [
         f"{ln.item} {ln.description}: {msg}"
@@ -720,3 +765,61 @@ def _position(apps: list[PaymentApplication]) -> dict[str, Any]:
         "retention_held": retention_held,
         "overdue_count": sum(1 for a in apps if is_overdue(a)),
     }
+
+
+# --- retention register ----------------------------------------------------------------------------------------------
+def _release_due(t: Target, held: Decimal, current_rate: Decimal, full_rate: Decimal, today: date, uk: bool
+                 ) -> tuple[str | None, date | None, bool]:
+    """The next release step for one contract / commitment: (description, due date, overdue)."""
+    obj = t.obj
+    if held <= 0:
+        return None, None, False
+    if obj.practical_completion_date and current_rate > calc.round_pct(full_rate / 2):
+        due = obj.practical_completion_date
+        return f"Half at {'practical' if uk else 'substantial'} completion", due, due < today
+    if obj.defects_end_date:
+        due = obj.defects_end_date
+        return f"Remainder at end of {'defects' if uk else 'warranty'} period", due, due < today
+    return None, None, False
+
+
+def retention_register(db: Session, ctx: TenantContext, project: Project) -> list[dict[str, Any]]:
+    """Per executed contract and commitment with a submitted application: retention held now, released so far
+    (what full-rate retention would be on the same work, less what is held), and the next release step."""
+    ctx.require(P.PAYMENTS_VIEW)
+    today = date.today()
+    rows = []
+    seen: set[Any] = set()
+    for a in list_for_project(db, ctx, project):  # latest first per target
+        key = a.contract_id or a.commitment_id
+        if key in seen or a.status == "draft":
+            continue
+        seen.add(key)
+        t = target_of(db, a)
+        full_rate = t.obj.retention_percent or ZERO
+        result = compute(db, a)
+        full = sum((percent_of(r.completed_to_date, full_rate) for _ln, r in result["lines"]), ZERO)
+        held = result["totals"].retention
+        step, due, overdue = _release_due(t, held, a.retention_percent, full_rate, today,
+                                          ctx.tenant.country_code == "GB")
+        party_id = t.obj.vendor_company_id if t.incoming else t.obj.client_company_id  # type: ignore[union-attr]
+        party = db.get(Company, party_id) if party_id else None
+        rows.append({
+            "direction": "incoming" if t.incoming else "outgoing",
+            "target_id": t.obj.id,
+            "number": t.obj.number,
+            "title": t.obj.title,
+            "counterparty": party.name if party else None,
+            "contract_rate": full_rate,
+            "current_rate": a.retention_percent,
+            "held": held,
+            "released": max(full - held, ZERO),
+            "latest_application_id": a.id,
+            "latest_application": app_label(ctx, a, t),
+            "practical_completion_date": t.obj.practical_completion_date,
+            "defects_end_date": t.obj.defects_end_date,
+            "next_release": step,
+            "next_release_due": due,
+            "release_overdue": overdue,
+        })
+    return sorted(rows, key=lambda r: (r["direction"] != "outgoing", r["number"]))

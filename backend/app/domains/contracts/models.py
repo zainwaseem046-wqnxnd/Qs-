@@ -46,6 +46,9 @@ class _Terms:
     executed_date: Mapped[date | None] = mapped_column(Date)
     executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Completion milestones, recorded after signing (not part of the frozen terms); they drive retention release.
+    practical_completion_date: Mapped[date | None] = mapped_column(Date)
+    defects_end_date: Mapped[date | None] = mapped_column(Date)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
 
     @declared_attr
@@ -59,6 +62,11 @@ class Contract(_Terms, UUIDPrimaryKey, Timestamps, Base):
         UniqueConstraint("project_id", "number"),
         CheckConstraint("status IN ('draft', 'executed', 'closed', 'void')", name="status_valid"),
         CheckConstraint("retention_percent IS NULL OR retention_percent BETWEEN 0 AND 100", name="retention_range"),
+        CheckConstraint(
+            "defects_end_date IS NULL OR practical_completion_date IS NULL "
+            "OR defects_end_date >= practical_completion_date",
+            name="defects_after_completion",
+        ),
         CheckConstraint(
             "liquidated_damages_period IS NULL OR liquidated_damages_period IN ('day', 'week')", name="ld_period_valid"
         ),
@@ -117,6 +125,11 @@ class Commitment(_Terms, UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("status IN ('draft', 'executed', 'closed', 'void')", name="status_valid"),
         CheckConstraint("commitment_type IN ('subcontract', 'purchase_order')", name="type_valid"),
         CheckConstraint("retention_percent IS NULL OR retention_percent BETWEEN 0 AND 100", name="retention_range"),
+        CheckConstraint(
+            "defects_end_date IS NULL OR practical_completion_date IS NULL "
+            "OR defects_end_date >= practical_completion_date",
+            name="defects_after_completion",
+        ),
         CheckConstraint(
             "completion_date IS NULL OR start_date IS NULL OR completion_date >= start_date", name="dates_order"
         ),

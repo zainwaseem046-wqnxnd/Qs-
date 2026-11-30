@@ -7,6 +7,7 @@ commitments are a later item). Measured commitment lines are priced as round2(qu
 
 from __future__ import annotations
 
+import calendar
 import re
 import uuid
 from dataclasses import dataclass
@@ -420,6 +421,60 @@ def execute(
         summary=f"{_record_label(kind, obj)} executed",
         changes={"original_sum": obj.original_sum, "executed_date": executed_date},
     )
+    return obj
+
+
+def _add_months(d: date, months: int) -> date:
+    y, m = divmod(d.month - 1 + months, 12)
+    year, month = d.year + y, m + 1
+    return d.replace(year=year, month=month, day=min(d.day, calendar.monthrange(year, month)[1]))
+
+
+def set_milestones(
+    db: Session, ctx: TenantContext, kind: Kind, project: Project, obj: Any, version: int, data: dict[str, Any]
+) -> Any:
+    """Record practical (substantial) completion and the end of the defects period on an executed record. These
+    are events after signing, so they sit outside the frozen terms; they drive retention release."""
+    ctx.require(kind.execute)
+    if project.archived_at is not None:
+        raise Conflict("Archived projects are read-only", code="project_archived")
+    _check_version(obj, version)
+    if obj.status != "executed":
+        raise Conflict("Completion dates can only be recorded on an executed record", code="invalid_status")
+    pc = data.get("practical_completion_date", obj.practical_completion_date)
+    if "defects_end_date" in data:
+        de = data["defects_end_date"]
+    elif "practical_completion_date" in data and pc and getattr(obj, "defects_period_months", None):
+        de = _add_months(pc, obj.defects_period_months)
+    else:
+        de = obj.defects_end_date
+    errors = []
+    if pc and pc > date.today():
+        errors.append({"field": "practical_completion_date", "message": "Cannot be in the future"})
+    if pc and obj.executed_date and pc < obj.executed_date:
+        errors.append({"field": "practical_completion_date", "message": "Cannot be before the contract was signed"})
+    if de and not pc:
+        errors.append({"field": "defects_end_date", "message": "Record practical completion first"})
+    if de and pc and de < pc:
+        errors.append({"field": "defects_end_date", "message": "Cannot be before practical completion"})
+    if errors:
+        raise ValidationFailed("Invalid input", details=errors)
+    before = audit.snapshot(obj, ["practical_completion_date", "defects_end_date"])
+    obj.practical_completion_date, obj.defects_end_date = pc, de
+    obj.version += 1
+    db.flush()
+    changes = audit.diff(before, audit.snapshot(obj, ["practical_completion_date", "defects_end_date"]))
+    if changes:
+        audit.record(
+            db,
+            ctx.actor(),
+            action=f"{kind.name}.milestones_updated",
+            entity_type=kind.name,
+            entity_id=obj.id,
+            project_id=project.id,
+            summary=f"{_record_label(kind, obj)} completion dates recorded",
+            changes=changes,
+        )
     return obj
 
 

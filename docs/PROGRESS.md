@@ -32,9 +32,10 @@
 | 3.1 | Over/under billing, outstanding payments, retention held; dashboard tiles | ✅ Done | `test_payments.py` |
 | A.1 | Exportable reports: cost report, ledger, change/variation register, forecast, pay application, portfolio (PDF / Excel / CSV) | ✅ Done | `test_reports.py`, e2e `reports.spec.ts` |
 | A.2 | Subcontractor / supplier applications; certification posts cost by cost code; payables | ✅ Done | `test_subcontract_payments.py`, e2e `subcontract-payments.spec.ts` |
-| — | Next (Stage A): retention release, cash flow, go-live and hardening | ⏳ Next | see BACKLOG.md |
+| A.3 | Retention release: completion dates, half / full release applications, reason rule, retention register | ✅ Done | `test_retention.py`, e2e `retention.spec.ts` |
+| — | Next (Stage A): cash flow, go-live and hardening | ⏳ Next | see BACKLOG.md |
 
-## Latest test results (milestone A.2)
-* Backend: 172 passed (pytest, PostgreSQL 16, runtime role `qs_app` with RLS).
+## Latest test results (milestone A.3)
+* Backend: 176 passed (pytest, PostgreSQL 16, runtime role `qs_app` with RLS).
 * Frontend: TypeScript strict — no errors; Vitest 23 passed; production build succeeded.
-* E2E: 13 passed (Chromium desktop + Pixel 7 emulation), stable across consecutive runs.
+* E2E: 14 passed (Chromium desktop + Pixel 7 emulation), stable across consecutive runs.

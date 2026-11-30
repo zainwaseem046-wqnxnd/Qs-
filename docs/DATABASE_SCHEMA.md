@@ -1,6 +1,6 @@
 # Database Schema
 
-PostgreSQL 16. Migrations: `backend/alembic/versions`. Current head: **0008** (incoming subcontractor / supplier applications).
+PostgreSQL 16. Migrations: `backend/alembic/versions`. Current head: **0009** (retention release).
 
 ## 1. Conventions
 
@@ -82,7 +82,7 @@ erDiagram
 | `estimate_markups` | Ordered % markups (9,4) on direct cost or running total; `include_in_budget` | tenant isolation; same trigger |
 | `budgets` | Original budget per project: draft/approved, source estimate version, total snapshot; one approved original per project | tenant isolation; **trigger freezes approved budgets** |
 | `budget_lines` | Cost code, description, amount (19,2) | tenant isolation; trigger blocks changes unless parent budget is draft |
-| `contracts` | Prime contract per project: form, client, retention %, payment days, dates, defects period, LDs (amount + day/week), bond, insurance, original sum at execution (rev. 0004) | tenant isolation; **trigger freezes terms after execution** (only executed→closed) |
+| `contracts` | Prime contract per project: form, client, retention %, payment days, dates, defects period, LDs (amount + day/week), bond, insurance, original sum at execution (rev. 0004); practical completion and defects end dates (rev. 0009, outside the frozen terms, CHECK end ≥ completion) | tenant isolation; **trigger freezes terms after execution** (only executed→closed) |
 | `contract_lines` | Contract sum analysis / schedule of values by cost code | tenant isolation; changes only while parent is draft |
 | `commitments` | Subcontracts and purchase orders: vendor, form, retention, terms, scope, exclusions, original value | tenant isolation; same freeze trigger |
 | `commitment_lines` | Lump sum or measured (quantity 19,4 × unit rate 19,6 → amount 19,2, server-calculated) | tenant isolation; changes only while parent is draft |
@@ -141,4 +141,4 @@ tests that own it (ADR-008). Money columns follow the conventions above. All are
 * Security SQL for a revision lives in `alembic_helpers/<revision>_*.py` and is frozen once shipped.
 * Seed data (permissions, system roles) is frozen inside the migration that introduced it; a test asserts the
   database catalog equals `app/domains/tenancy/permissions.py`.
-* Revisions 0001–0008 are frozen once pushed; further changes require new revisions.
+* Revisions 0001–0009 are frozen once pushed; further changes require new revisions.

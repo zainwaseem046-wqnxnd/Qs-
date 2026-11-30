@@ -59,6 +59,8 @@ class PaymentApplication(UUIDPrimaryKey, Timestamps, Base):
     final_payment_date: Mapped[date | None] = mapped_column(Date)
     pay_less_notice_date: Mapped[date | None] = mapped_column(Date)
     retention_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    # Required whenever the rate differs from the previous application (or the contract rate on the first): releases.
+    retention_note: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
     # Snapshot at submission (NULL while draft: drafts are computed live).
     original_sum: Mapped[Decimal | None] = mapped_column(Numeric(19, 2))
