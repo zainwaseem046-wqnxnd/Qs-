@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ActivityList } from "@/components/domain/activity";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { ExportMenu } from "@/components/ui/export-menu";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/feedback";
 import { PageHeader, Stat } from "@/components/ui/page";
 import { api } from "@/lib/api";
@@ -84,11 +85,14 @@ export default function DashboardPage() {
         title="Executive Dashboard"
         description={`Portfolio overview${can(P.PROJECTS_VIEW_ALL) ? " across all projects" : " for your assigned projects"}.`}
         actions={
-          can(P.PROJECTS_CREATE) && (
-            <Link href="/projects/new" className="inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent-hover">
-              <Plus className="size-4" /> New project
-            </Link>
-          )
+          <div className="flex flex-wrap gap-2">
+            {can(P.PROJECTS_FINANCIALS_VIEW) && <ExportMenu label="Portfolio report" path="/reports/portfolio" />}
+            {can(P.PROJECTS_CREATE) && (
+              <Link href="/projects/new" className="inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent-hover">
+                <Plus className="size-4" /> New project
+              </Link>
+            )}
+          </div>
         }
       />
 

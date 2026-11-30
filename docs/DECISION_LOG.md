@@ -201,6 +201,21 @@ contracts differ. US due date = application date + payment terms (30 days if not
 earned revenue from the latest *approved* forecast; shown only when both exist. Recording the certificate and payment
 needs `payments.certify`, which project managers do not have by default.
 
+### ADR-029 Exportable reports
+**Decision:** a single report model (title, metadata, sections of typed columns, totals, notes) rendered three ways
+on the server: **CSV** (plain decimal strings, ISO dates, UTF-8 with BOM so Excel opens it correctly), **XLSX**
+(numeric cells with 2-dp number formats, frozen headers, regional date format; values only, no formulas) and **PDF**
+(landscape Letter in the US / A4 in the UK, repeated table headers, page footer with organization, report and
+timestamp). Builders read through the owning domain services, so permissions, project visibility and every
+figure are identical to the screens; nothing is recalculated or converted to float in the export layer.
+Text cells beginning with `= + - @`, tab or CR are prefixed with `'` (spreadsheet formula injection). Responses are
+`Cache-Control: no-store`, and every export is written to the audit log (`report.exported`). Libraries:
+openpyxl 3.1.5 and ReportLab 5.1.0 (pinned; 5.1.1/5.1.2 were under two weeks old and skipped). PDFs use the
+built-in Helvetica font: characters outside Latin-1 (e.g. Chinese, Arabic) are not drawn yet — embedding a Unicode
+font is on the backlog. Reports: cost report (+ latest approved forecast), cost ledger (date range), change order /
+variation register, forecast, pay application / valuation (G702/G703-compatible layout, not an AIA document),
+portfolio.
+
 ### ADR-016 Dashboard never estimates unavailable metrics
 **Decision:** commercial metrics needing Phase 2 data are listed as unavailable with the reason, instead of
 being approximated from contract values.

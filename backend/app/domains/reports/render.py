@@ -75,7 +75,7 @@ def _q2(value: Any) -> Decimal:
     return Decimal(value).quantize(Decimal("0.01"))
 
 
-def _fmt_date(d: date | None, country: str) -> str:
+def fmt_date(d: date | None, country: str) -> str:
     if d is None:
         return ""
     return d.strftime("%d/%m/%Y") if country == "GB" else d.strftime("%m/%d/%Y")
@@ -89,7 +89,7 @@ def _display(value: Any, kind: Kind, country: str) -> str:
     if kind == "percent":
         return f"{_q2(value)}%"
     if kind == "date":
-        return _fmt_date(value, country)
+        return fmt_date(value, country)
     return str(value)
 
 

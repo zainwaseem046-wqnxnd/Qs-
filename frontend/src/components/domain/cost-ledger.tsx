@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { ExportMenu } from "@/components/ui/export-menu";
 import { Dialog } from "@/components/ui/dialog";
 import { Alert, EmptyState, ErrorState, Spinner } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
@@ -161,7 +162,7 @@ export function CostLedger({ project }: { project: Project }) {
   return (
     <Card>
       <CardHeader title="Cost ledger" description="Actual cost and accruals. Entries are permanent; corrections are reversing entries."
-        actions={edit && <><Button size="sm" variant="secondary" onClick={() => setImportOpen(true)}><FileUp className="size-4" />Import CSV</Button><Button size="sm" onClick={() => setPostOpen(true)}><Plus className="size-4" />Post cost</Button></>} />
+        actions={<><ExportMenu size="sm" path={`/projects/${project.id}/reports/cost-ledger`} />{edit && <><Button size="sm" variant="secondary" onClick={() => setImportOpen(true)}><FileUp className="size-4" />Import CSV</Button><Button size="sm" onClick={() => setPostOpen(true)}><Plus className="size-4" />Post cost</Button></>}</>} />
       <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
         <Select className="w-48" aria-label="Filter by type" value={type} onChange={(e) => { setType(e.target.value); setOffset(0); }}>
           <option value="">Actuals and accruals</option><option value="actual">Actuals only</option><option value="accrual">Accruals only</option>

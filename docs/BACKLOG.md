@@ -48,7 +48,9 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later). 
 | C-11 | ~~Payment applications / interim valuations~~ — done (3.1) | ✅ |
 | C-12 | Subcontractor pay applications against commitments (incoming), linked to the cost ledger | P0 |
 | C-13 | Retention release workflow (practical completion / end of defects period) and retention ledger | P1 |
-| C-14 | Payment application export (PDF / XLSX in G702/G703-compatible layout) | P1 |
+| C-14 | ~~Payment application export~~ — done (A.1) | ✅ |
 | C-15 | Cash-flow projection from payment schedule and forecast | P1 |
-| C-8 | Cost report + dashboard v2 with configurable widgets | P1 |
-| C-9 | Exports: CSV, XLSX, PDF | P1 |
+| C-8 | ~~Cost report~~ — done (A.1); remaining: dashboard v2 with configurable widgets | P1 |
+| C-9 | ~~Exports: CSV, XLSX, PDF~~ — done (A.1) | ✅ |
+| C-16 | Embed a Unicode font in PDFs (non-Latin project names and descriptions) | P2 |
+| C-17 | Scheduled report emails (e.g. monthly cost report to executives) | P2 |

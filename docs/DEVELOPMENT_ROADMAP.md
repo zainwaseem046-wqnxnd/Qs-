@@ -35,7 +35,8 @@ Milestones, each shippable:
    from accounting exports. Remaining: direct ERP/accounting integrations (Phase 6).
 8. ✅ **Forecasting engine** (milestone 2.4): monthly FFC, CTC methods, GP, margin, variance, percent complete;
    approval freeze. Remaining: WIP and over/under billing (needs payment applications — next milestone).
-9. **Commercial reporting & dashboard v2:** cost reports, configurable widgets, exports (CSV/XLSX/PDF).
+9. ✅ **Exportable reports** (milestone A.1): cost report, cost ledger, change/variation register, forecast, pay
+   application, portfolio — CSV / XLSX / PDF. Remaining: configurable dashboard widgets, scheduled report emails.
 
 ## Phase 3 — Procurement & payments
 ✅ **Owner pay applications / UK interim valuations** (milestone 3.1): schedule of values, retention, G702/G703-

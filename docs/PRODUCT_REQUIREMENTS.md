@@ -179,6 +179,15 @@ summarised in §6.
 | PA-6 | Billing position | Certified, paid, outstanding, overdue, retention held, over/under billing vs approved forecast | ✅ tested (API + e2e) |
 | DB-5 | Dashboard | Outstanding payments (with overdue and awaiting certification) and over/under billing tiles | ✅ tested |
 
+## 5g. Stage A.1 requirements (Exportable reports) — delivered
+
+| ID | Requirement | Acceptance criteria | Status |
+|---|---|---|---|
+| RP-1 | Formats | Every report as PDF, Excel and CSV; figures identical to the screens; exact decimals | ✅ tested (all formats parsed back) |
+| RP-2 | Reports | Cost report, cost ledger (date range), change/variation register, forecast, pay application/valuation, portfolio | ✅ tested |
+| RP-3 | Safety | Same permissions and project visibility as the screens; formula-injection protection; no caching; exports audited | ✅ tested |
+| RP-4 | Regional | UK: A4, DD/MM/YYYY, Variation register / Valuation naming; US: Letter, MM/DD/YYYY | ✅ tested |
+
 ## 6. Later phases (summary)
 
 * **Phase 2 — Commercial core:** cost codes (customer-licensed classifications), estimating with full line

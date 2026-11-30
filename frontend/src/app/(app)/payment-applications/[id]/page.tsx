@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { PayStatus } from "@/components/domain/payment-applications";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, DescriptionList } from "@/components/ui/card";
+import { ExportMenu } from "@/components/ui/export-menu";
 import { ConfirmButton, Dialog } from "@/components/ui/dialog";
 import { Alert, ErrorState, Spinner } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/form";
@@ -270,6 +271,7 @@ export default function PaymentApplicationPage() {
         description={`${a.contract_number} ${a.contract_title} · ${uk ? "valuation date" : "period to"} ${formatDate(a.period_to)}`}
         actions={
           <div className="flex flex-wrap gap-2">
+            <ExportMenu path={`/payment-applications/${a.id}/export`} />
             {a.is_editable && <ConfirmButton size="md" label={<><Trash2 className="size-4" />Delete draft</>} title="Delete this draft?" description="Submitted applications cannot be deleted." confirmLabel="Delete" onConfirm={remove} />}
             {a.status === "submitted" && can(P.PAYMENTS_EDIT) && <ConfirmButton size="md" buttonVariant="secondary" variant="primary" label={<><Undo2 className="size-4" />Return to draft</>} title="Return to draft?" description="Use this to correct the application before it is certified." confirmLabel="Return to draft" onConfirm={action("return-to-draft", "Returned to draft")} />}
             {a.is_editable && <ConfirmButton size="md" buttonVariant="primary" variant="primary" label={<><Send className="size-4" />Submit</>} title={`Submit ${a.label}?`} description={`Applying for ${formatMoney(a.totals.amount_due, c)}. The claim is locked once submitted.`} confirmLabel="Submit" onConfirm={action("submit", "Submitted")} />}

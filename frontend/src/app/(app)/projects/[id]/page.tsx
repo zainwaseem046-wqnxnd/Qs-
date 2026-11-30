@@ -19,6 +19,7 @@ import { ProjectForm } from "@/components/domain/project-form";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, DescriptionList } from "@/components/ui/card";
+import { ExportMenu } from "@/components/ui/export-menu";
 import { ConfirmButton, Dialog } from "@/components/ui/dialog";
 import { Alert, EmptyState, ErrorState, Spinner } from "@/components/ui/feedback";
 import { Field, Input, Options, Select } from "@/components/ui/form";
@@ -470,7 +471,12 @@ export default function ProjectPage() {
               {can(P.COMMITMENTS_VIEW) && <Card><CardHeader title="Subcontracts & purchase orders" description="Committed cost" /><ContractsList kind="commitments" projectId={project.id} canCreate={!project.archived_at} /></Card>}
             </div>
           </TabPanel>
-          <TabPanel value="changes"><Card><ChangeOrdersList projectId={project.id} canCreate={!project.archived_at} /></Card></TabPanel>
+          <TabPanel value="changes">
+            <div className="space-y-3">
+              <div className="flex justify-end"><ExportMenu label="Register" path={`/projects/${project.id}/reports/change-register`} /></div>
+              <Card><ChangeOrdersList projectId={project.id} canCreate={!project.archived_at} /></Card>
+            </div>
+          </TabPanel>
           <TabPanel value="cost"><CostSummary project={project} /></TabPanel>
           <TabPanel value="ledger"><CostLedger project={project} /></TabPanel>
           <TabPanel value="forecast"><ForecastPanel project={project} /></TabPanel>

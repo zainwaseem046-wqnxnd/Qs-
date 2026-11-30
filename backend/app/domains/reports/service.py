@@ -23,7 +23,7 @@ from app.domains.payments.models import PaymentApplication
 from app.domains.projects.constants import LIVE_STATUSES
 from app.domains.projects.models import Project
 from app.domains.projects.service import visible_project_ids
-from app.domains.reports.render import Column, Report, Section
+from app.domains.reports.render import Column, Report, Section, fmt_date
 from app.domains.tenancy.permissions import P
 
 ZERO = Decimal("0.00")
@@ -38,6 +38,10 @@ METHODS = {
 def _base(ctx: TenantContext, title: str, currency: str | None, meta: list[tuple[str, str]]) -> Report:
     return Report(title=title, organization=ctx.tenant.name, country=ctx.tenant.country_code, currency=currency,
                   meta=meta)
+
+
+def _d(ctx: TenantContext, d: date | None) -> str:
+    return fmt_date(d, ctx.tenant.country_code)
 
 
 def _proj(p: Project) -> tuple[str, str]:
@@ -68,7 +72,7 @@ def cost_report(db: Session, ctx: TenantContext, project: Project) -> Report:
         Column("cost_to_date", "Cost to date", "money"),
     ]
     rows = [{**r, "code": r.get("code") or "", "title": r.get("title") or "Unassigned"} for r in s["rows"]]
-    r = _base(ctx, "Cost report", project.currency, [_proj(project), ("As at", date.today().isoformat())])
+    r = _base(ctx, "Cost report", project.currency, [_proj(project), ("As at", _d(ctx, date.today()))])
     r.sections.append(Section("Budget vs committed by cost code", cols, rows, {**s["totals"], "code": ""},
                               note="Revised budget = original + approved changes. Uncommitted = revised budget - "
                                    "committed. Pending = draft subcontracts/POs and unapproved changes."))
@@ -138,7 +142,7 @@ def change_register(db: Session, ctx: TenantContext, project: Project) -> Report
         })
     approved = sum((x["approved"] or ZERO for x in rows), ZERO)
     title = "Variation register" if ctx.tenant.country_code == "GB" else "Change order register"
-    r = _base(ctx, title, project.currency, [_proj(project), ("As at", date.today().isoformat())])
+    r = _base(ctx, title, project.currency, [_proj(project), ("As at", _d(ctx, date.today()))])
     r.sections.append(Section(title, [
         Column("number", "No.", width=0.7), Column("title", "Title", width=2), Column("against", "Against", width=1.4),
         Column("status", "Status", width=0.7), Column("reason", "Reason", width=1),
@@ -163,7 +167,7 @@ def forecast_report(db: Session, ctx: TenantContext, project: Project, f: Foreca
     approved = f.status == "approved" and f.approved_at
     status = f"Approved {f.approved_at:%Y-%m-%d}" if approved else "DRAFT - live figures"
     r = _base(ctx, f"Forecast {f.period:%B %Y}", f.currency, [_proj(project), ("Status", status),
-              ("Cost to date as at", costs.period_end(f.period).isoformat())])
+              ("Cost to date as at", _d(ctx, costs.period_end(f.period)))])
     r.sections.append(Section("Summary", [Column("item", "Item", width=2), Column("value", "Amount", "money")], [
         {"item": "Revised contract sum", "value": result["revised_contract"]},
         {"item": "Revenue adjustment", "value": f.revenue_adjustment},
@@ -203,15 +207,15 @@ def payment_report(db: Session, ctx: TenantContext, project: Project, a: Payment
     meta = [
         _proj(project), ("Contract", f"{contract.number} {contract.title}" if contract else ""),
         ("Status", a.status.upper() if a.status != "draft" else "DRAFT - not submitted"),
-        ("Valuation date" if uk else "Period to", a.period_to.isoformat()),
-        ("Application date", a.application_date.isoformat()),
+        ("Valuation date" if uk else "Period to", _d(ctx, a.period_to)),
+        ("Application date", _d(ctx, a.application_date)),
     ]
     if a.due_date:
-        meta.append(("Due date", a.due_date.isoformat()))
+        meta.append(("Due date", _d(ctx, a.due_date)))
     if a.final_payment_date:
-        meta.append(("Final date for payment", a.final_payment_date.isoformat()))
+        meta.append(("Final date for payment", _d(ctx, a.final_payment_date)))
     if a.pay_less_notice_date:
-        meta.append(("Pay-less notice by", a.pay_less_notice_date.isoformat()))
+        meta.append(("Pay-less notice by", _d(ctx, a.pay_less_notice_date)))
     r = _base(ctx, label, a.currency, meta)
     summary = [
         ("1", "Original contract sum", t.original_sum),
@@ -225,10 +229,10 @@ def payment_report(db: Session, ctx: TenantContext, project: Project, a: Payment
         ("9", f"Balance to finish, including {ret.lower()} (3 - 6)", t.balance_to_finish),
     ]
     if a.certified_amount is not None:
-        when = a.certified_date.isoformat() if a.certified_date else ""
+        when = _d(ctx, a.certified_date)
         summary.append(("", f"Certified {when}", a.certified_amount))
     if a.paid_amount is not None:
-        summary.append(("", f"Paid {a.paid_date.isoformat() if a.paid_date else ''}", a.paid_amount))
+        summary.append(("", f"Paid {_d(ctx, a.paid_date)}", a.paid_amount))
     r.sections.append(Section("Summary", [Column("line", "Line", width=0.4), Column("item", "Item", width=3),
                                           Column("value", "Amount", "money", 1.2)],
                               [{"line": n, "item": i, "value": v} for n, i, v in summary],
@@ -287,7 +291,7 @@ def portfolio(db: Session, ctx: TenantContext) -> Report:
             vals = [x[k] for x in rows if x.get(k) is not None]
             total[k] = sum(vals, ZERO) if vals else None
     r = _base(ctx, "Portfolio report", currencies.pop() if len(currencies) == 1 else None,
-              [("Projects", str(len(rows))), ("As at", date.today().isoformat())])
+              [("Projects", str(len(rows))), ("As at", _d(ctx, date.today()))])
     r.sections.append(Section("Live projects", [
         Column("number", "No.", width=0.6), Column("name", "Project", width=1.8), Column("status", "Status", width=0.9),
         Column("currency", "Cur.", width=0.4), Column("contract", "Revised contract", "money"),

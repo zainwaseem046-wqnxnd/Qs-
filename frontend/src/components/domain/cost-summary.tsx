@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardHeader } from "@/components/ui/card";
+import { ExportMenu } from "@/components/ui/export-menu";
 import { Alert, EmptyState, ErrorState, Spinner } from "@/components/ui/feedback";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -20,7 +21,8 @@ export function CostSummary({ project }: { project: Project }) {
       {!s.has_approved_budget && <Alert tone="info" title="No approved original budget yet">Budget figures appear once the original budget is approved on the Budget tab.</Alert>}
       {s.warnings.map((w) => <Alert key={w} tone="warning">{w}</Alert>)}
       <Card>
-        <CardHeader title="Budget vs committed by cost code" description="Revised budget = original + approved budget changes. Committed = executed subcontracts and POs plus approved changes. Pending = drafts and unapproved changes. Uncommitted = revised budget − committed." />
+        <CardHeader title="Budget vs committed by cost code" description="Revised budget = original + approved budget changes. Committed = executed subcontracts and POs plus approved changes. Pending = drafts and unapproved changes. Uncommitted = revised budget − committed."
+          actions={<ExportMenu size="sm" label="Cost report" path={`/projects/${project.id}/reports/cost-report`} />} />
         {s.rows.length === 0 ? <EmptyState title="Nothing to summarize yet" description="Approve a budget and add subcontracts or purchase orders." /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

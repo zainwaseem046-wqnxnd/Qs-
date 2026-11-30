@@ -142,3 +142,26 @@ export async function downloadFile(documentId: string, version: number, filename
   a.remove();
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
+
+/** Download a generated report (CSV / XLSX / PDF). The file name comes from the server's Content-Disposition. */
+export async function downloadReport(path: string, format: "csv" | "xlsx" | "pdf", query: Record<string, string | undefined> = {}): Promise<string> {
+  const headers: Record<string, string> = {};
+  if (tenantId) headers["X-Tenant-ID"] = tenantId;
+  const qs = new URLSearchParams({ format });
+  for (const [k, v] of Object.entries(query)) if (v) qs.set(k, v);
+  const url = `/api/v1${path}?${qs}`;
+  let res = await fetch(url, { headers, credentials: "same-origin" });
+  if (res.status === 401 && (await refreshSession())) res = await fetch(url, { headers, credentials: "same-origin" });
+  if (!res.ok) throw await parseError(res);
+  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? `report.${format}`;
+  const blob = await res.blob();
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+  return name;
+}

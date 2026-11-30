@@ -159,4 +159,10 @@
 | projects | `POST` | `/api/v1/projects/{project_id}/restore` | Restore Project |
 | projects | `PUT` | `/api/v1/projects/{project_id}/phases/{phase_id}` | Update Phase |
 | reference | `GET` | `/api/v1/vocabulary` | Vocabulary |
+| reports | `GET` | `/api/v1/forecasts/{forecast_id}/export` | Forecast Export |
+| reports | `GET` | `/api/v1/payment-applications/{app_id}/export` | Payment Export |
+| reports | `GET` | `/api/v1/projects/{project_id}/reports/change-register` | Change Register |
+| reports | `GET` | `/api/v1/projects/{project_id}/reports/cost-ledger` | Cost Ledger |
+| reports | `GET` | `/api/v1/projects/{project_id}/reports/cost-report` | Cost Report |
+| reports | `GET` | `/api/v1/reports/portfolio` | Portfolio |
 | system | `GET` | `/api/v1/health` | Health |

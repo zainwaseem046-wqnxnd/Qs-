@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { ExportMenu } from "@/components/ui/export-menu";
 import { ConfirmButton, Dialog } from "@/components/ui/dialog";
 import { Alert, EmptyState, ErrorState, Spinner } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -99,6 +100,7 @@ function ForecastView({ id, onDeleted }: { id: string; onDeleted: () => void }) 
         <Badge tone={f.status === "approved" ? "success" : "neutral"}>{f.status === "approved" ? `Approved ${formatDate(f.approved_at)}` : "Draft — live figures"}</Badge>
         <span className="text-xs text-subtle">Cost to date as at {formatDate(f.period_end)}</span>
         <div className="flex-1" />
+        <ExportMenu path={`/forecasts/${f.id}/export`} />
         {f.is_editable && <ConfirmButton size="md" label={<><Trash2 className="size-4" />Delete draft</>} title="Delete this draft forecast?" description="Approved forecasts cannot be deleted." confirmLabel="Delete" onConfirm={() => remove.mutateAsync()} />}
         {f.can_approve && <ConfirmButton size="md" buttonVariant="secondary" variant="primary" label={<><CheckCircle2 className="size-4" />Approve forecast</>} title="Approve this forecast?" description="Locks a snapshot of every figure for this period. Dashboards use approved forecasts only." confirmLabel="Approve" onConfirm={() => approve.mutateAsync()} />}
       </div>

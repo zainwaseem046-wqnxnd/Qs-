@@ -30,9 +30,10 @@
 | 2.4 | Monthly forecasts (CTC methods, FFC, GP, margin), approval freeze, dashboard forecast tiles | ✅ Done | `test_forecast_calc.py` (golden values), `test_cost_management.py` |
 | 3.1 | Pay applications / UK valuations: SOV, retention, submit → certify → paid, DB lock | ✅ Done | `test_payments_calc.py` (golden values), `test_payments.py`, e2e `payments.spec.ts` |
 | 3.1 | Over/under billing, outstanding payments, retention held; dashboard tiles | ✅ Done | `test_payments.py` |
-| — | Next: exportable reports (CSV/XLSX/PDF), subcontractor pay apps, cash flow | ⏳ Next | see BACKLOG.md |
+| A.1 | Exportable reports: cost report, ledger, change/variation register, forecast, pay application, portfolio (PDF / Excel / CSV) | ✅ Done | `test_reports.py`, e2e `reports.spec.ts` |
+| — | Next (Stage A): subcontractor pay applications, retention release, cash flow, go-live and hardening | ⏳ Next | see BACKLOG.md |
 
-## Latest test results (milestone 3.1)
-* Backend: 164 passed (pytest, PostgreSQL 16, runtime role `qs_app` with RLS).
+## Latest test results (milestone A.1)
+* Backend: 169 passed (pytest, PostgreSQL 16, runtime role `qs_app` with RLS).
 * Frontend: TypeScript strict — no errors; Vitest 23 passed; production build succeeded.
-* E2E: 11 passed (Chromium desktop + Pixel 7 emulation), stable across consecutive runs.
+* E2E: 12 passed (Chromium desktop + Pixel 7 emulation), stable across consecutive runs.

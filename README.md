@@ -68,9 +68,9 @@ docker compose -f infra/docker-compose.yml up --build
 ## Tests
 
 ```bash
-cd backend  && .venv/bin/pytest -p no:warnings          # 164 tests: auth, RLS, RBAC, money, estimating, budgets, contracts, changes, costs, forecasts, pay apps…
+cd backend  && .venv/bin/pytest -p no:warnings          # 169 tests: auth, RLS, RBAC, money, estimating, budgets, contracts, changes, costs, forecasts, pay apps, reports…
 cd frontend && npm run typecheck && npm test              # 23 unit/component tests
-cd frontend && npx playwright test                        # 11 e2e tests (needs API on :8000 and web on :3000)
+cd frontend && npx playwright test                        # 12 e2e tests (needs API on :8000 and web on :3000)
 ```
 
 ## Documentation
