@@ -302,3 +302,26 @@ def portfolio(db: Session, ctx: TenantContext) -> Report:
     ], rows, total, note="Forecast figures come from each project's latest approved forecast; blank means none yet. "
                          "Amounts are in each project's currency and are only totalled when all projects share one."))
     return r
+
+
+def cash_flow_report(db: Session, ctx: TenantContext, project: Project) -> Report:
+    from app.domains.cashflow import service as cash
+
+    cf = cash.cash_flow(db, ctx, project)
+    rows = [{**m, "month": m["month"].strftime("%b %Y"), "period": m["period"]} for m in cf["months"]]
+    r = _base(ctx, "Cash flow", project.currency, [_proj(project), ("As at", _d(ctx, date.today()))])
+    r.sections.append(Section("Cash flow by month", [
+        Column("month", "Month", width=0.8), Column("period", "", width=0.6),
+        Column("actual_in", "Received", "money"), Column("actual_out_subcontract", "Paid to subcontractors", "money"),
+        Column("actual_out_other", "Other costs", "money"), Column("scheduled_in", "Certified in", "money"),
+        Column("scheduled_out", "Certified out", "money"), Column("planned_in", "Planned in", "money"),
+        Column("planned_out", "Planned out", "money"), Column("net", "Net", "money"),
+        Column("cumulative", "Cumulative", "money"),
+    ], rows, {"month": "Total", **{k: cf["totals"][k] for k in cf["totals"] if k != "net"}, "net": cf["totals"]["net"],
+              "cumulative": cf["totals"]["net"]},
+        note="Past months: actual cash only. Current and future months: actual to date + certified-but-unpaid "
+             "(in the month it falls due) + the plan. Other costs are ledger actuals by ledger date; "
+             "accruals excluded."))
+    if cf["overdue_in"] or cf["overdue_out"]:
+        r.footnote = f"Overdue: {cf['overdue_in']} due from the client, {cf['overdue_out']} due to subcontractors."
+    return r

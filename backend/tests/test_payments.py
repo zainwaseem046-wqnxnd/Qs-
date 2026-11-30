@@ -257,7 +257,7 @@ def test_dashboard_outstanding_and_over_billing(job) -> None:  # type: ignore[no
     act(owner, a, "certify")
     dash = owner.get("/api/v1/dashboard/summary").json()
     assert dash["payments"][0]["outstanding"] == "47500.00" and dash["payments"][0]["retention_held"] == "2500.00"
-    assert dash["unavailable_metrics"] == ["Cash flow"]
+    assert dash["unavailable_metrics"] == []
     summary = owner.get(f"/api/v1/projects/{pid}/billing-summary").json()
     assert (summary["billed_to_date"], summary["earned_revenue"], summary["over_billed"]) == (
         "50000.00", "39625.00", "10375.00")

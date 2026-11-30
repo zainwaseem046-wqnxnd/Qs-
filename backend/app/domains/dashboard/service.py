@@ -49,6 +49,7 @@ class DashboardData:
     pending_changes: list[PendingChanges] | None
     forecast: list[ForecastTotals] | None
     payments: list[PaymentTotals] | None
+    cash: list[CashTotals] | None
     upcoming_completions: list[Project]
     recent_projects: list[Project]
     recent_events: list[AuditEvent]
@@ -91,7 +92,16 @@ class PaymentTotals:
     payable_overdue_count: int
 
 
-UNAVAILABLE_PHASE_2 = ["Cash flow"]
+@dataclass
+class CashTotals:
+    currency: str
+    to_date: Decimal  # actual cash in - out so far (live projects)
+    next_90_days: Decimal  # scheduled + planned net for the current and next two months
+    overdue_in: Decimal
+    projects: int
+
+
+UNAVAILABLE_PHASE_2: list[str] = []
 
 
 def _scope(ctx: TenantContext):  # type: ignore[no-untyped-def]
@@ -295,6 +305,28 @@ def _payment_totals(db: Session, ctx: TenantContext) -> list[PaymentTotals]:
     ]
 
 
+def _cash_totals(db: Session, ctx: TenantContext) -> list[CashTotals]:
+    """Portfolio cash from each live project's cash flow (actuals, certificates due and the users' plans)."""
+    from app.domains.cashflow import service as cash
+
+    projects = list(db.scalars(select(Project).where(*_scope(ctx), Project.status.in_(LIVE_STATUSES))))
+    zero = Decimal("0.00")
+    acc: dict[str, dict[str, Decimal | int]] = {}
+    for p in projects:
+        cf = cash.cash_flow(db, ctx, p)
+        t = acc.setdefault(p.currency, {"to_date": zero, "next": zero, "overdue": zero, "n": 0})
+        horizon = cash.add_months(cash.month_of(date.today()), 2)
+        for m in cf["months"]:
+            actual = m["actual_in"] - m["actual_out_subcontract"] - m["actual_out_other"]
+            t["to_date"] += actual
+            if m["period"] != "past" and m["month"] <= horizon:
+                t["next"] += m["scheduled_in"] - m["scheduled_out"] + m["planned_in"] - m["planned_out"]
+        t["overdue"] += cf["overdue_in"]
+        t["n"] += 1
+    return [CashTotals(c, t["to_date"], t["next"], t["overdue"], int(t["n"]))  # type: ignore[arg-type]
+            for c, t in sorted(acc.items())]
+
+
 def build(db: Session, ctx: TenantContext) -> DashboardData:
     scope = _scope(ctx)
     by_status = dict(db.execute(select(Project.status, func.count()).where(*scope).group_by(Project.status)).all())
@@ -329,6 +361,7 @@ def build(db: Session, ctx: TenantContext) -> DashboardData:
         pending_changes=_pending_changes(db, ctx) if ctx.has(P.CHANGES_VIEW) and ctx.has(P.CONTRACTS_VIEW) else None,
         forecast=_forecast_totals(db, ctx) if ctx.has(P.FORECASTS_VIEW) and financials else None,
         payments=_payment_totals(db, ctx) if ctx.has(P.PAYMENTS_VIEW) and financials else None,
+        cash=_cash_totals(db, ctx) if ctx.has(P.FORECASTS_VIEW) and financials else None,
         upcoming_completions=list(upcoming),
         recent_projects=list(recent),
         recent_events=list(events),

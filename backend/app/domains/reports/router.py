@@ -57,6 +57,15 @@ def change_register(project_id: uuid.UUID, db: DB, ctx: Ctx, fmt: Fmt = "pdf") -
     return _send(r, fmt, service.filename(project.number, name, date.today().isoformat(), ext=fmt))
 
 
+@router.get("/projects/{project_id}/reports/cash-flow")
+def cash_flow(project_id: uuid.UUID, db: DB, ctx: Ctx, fmt: Fmt = "xlsx") -> Response:
+    project = get_project(db, ctx, project_id)
+    r = service.cash_flow_report(db, ctx, project)
+    service.log_export(db, ctx, r.title, fmt, project.id, "project", project.id)
+    db.commit()
+    return _send(r, fmt, service.filename(project.number, "cash-flow", date.today().isoformat(), ext=fmt))
+
+
 @router.get("/forecasts/{forecast_id}/export")
 def forecast_export(forecast_id: uuid.UUID, db: DB, ctx: Ctx, fmt: Fmt = "pdf") -> Response:
     f, project = costs.get_forecast(db, ctx, forecast_id)

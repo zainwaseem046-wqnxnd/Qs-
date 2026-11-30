@@ -56,6 +56,14 @@ class PaymentTotalsOut(ApiModel):
     payable_overdue_count: int
 
 
+class CashTotalsOut(ApiModel):
+    currency: str
+    to_date: MoneyAmount
+    next_90_days: MoneyAmount
+    overdue_in: MoneyAmount
+    projects: int
+
+
 class DashboardOut(ApiModel):
     total_projects: int
     by_status: dict[str, int]
@@ -67,6 +75,7 @@ class DashboardOut(ApiModel):
     pending_changes: list[PendingChangesOut] | None
     forecast: list[ForecastTotalsOut] | None
     payments: list[PaymentTotalsOut] | None
+    cash: list[CashTotalsOut] | None
     upcoming_completions: list[ProjectListItem]
     recent_projects: list[ProjectListItem]
     recent_activity: list[AuditEventOut]
@@ -93,6 +102,7 @@ def summary(db: DB, ctx: Annotated[TenantContext, Depends(require(P.DASHBOARD_VI
         forecast=None
         if data.forecast is None
         else [ForecastTotalsOut.model_validate(f.__dict__) for f in data.forecast],
+        cash=None if data.cash is None else [CashTotalsOut.model_validate(c.__dict__) for c in data.cash],
         payments=None
         if data.payments is None
         else [PaymentTotalsOut.model_validate(p.__dict__) for p in data.payments],
@@ -105,7 +115,6 @@ def summary(db: DB, ctx: Annotated[TenantContext, Depends(require(P.DASHBOARD_VI
         financials_visible=data.financials_visible,
         unavailable_metrics=data.unavailable_metrics,
         unavailable_reason=(
-            "Cash-flow projection needs scheduled payment forecasts, which are delivered in a later milestone. "
-            "It is not estimated."
+            "Every dashboard metric is calculated from recorded data; nothing is estimated."
         ),
     )
