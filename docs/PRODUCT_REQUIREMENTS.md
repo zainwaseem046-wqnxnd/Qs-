@@ -188,6 +188,15 @@ summarised in §6.
 | RP-3 | Safety | Same permissions and project visibility as the screens; formula-injection protection; no caching; exports audited | ✅ tested |
 | RP-4 | Regional | UK: A4, DD/MM/YYYY, Variation register / Valuation naming; US: Letter, MM/DD/YYYY | ✅ tested |
 
+## 5h. Stage A.2 requirements (Subcontractor / supplier applications) — delivered
+
+| ID | Requirement | Acceptance criteria | Status |
+|---|---|---|---|
+| SP-1 | Record incoming applications | Against executed subcontracts / POs; SOV from commitment lines + approved changes; carry-forward | ✅ tested |
+| SP-2 | Assess and certify | Line-by-line assessment; certified as assessed (adjust lines to pay less); payment made recorded | ✅ tested |
+| SP-3 | Cost posting | Certification posts gross value by cost code to the ledger, linked and not reversible by hand | ✅ tested (API + e2e) |
+| SP-4 | Payables | Owed to subcontractors, overdue, retention held from them — project and dashboard | ✅ tested |
+
 ## 6. Later phases (summary)
 
 * **Phase 2 — Commercial core:** cost codes (customer-licensed classifications), estimating with full line

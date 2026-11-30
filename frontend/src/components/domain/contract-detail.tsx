@@ -22,6 +22,7 @@ import type { Company, ContractKind, ContractLineItem, ContractRecord, CostCode,
 import { useAuth } from "@/lib/auth";
 import { P } from "@/lib/hooks";
 import { ChangeOrdersList } from "./change-orders-list";
+import { PaymentApplicationsList } from "./payment-applications";
 import { STATUS_TONES, useContractVocab } from "./contracts-list";
 
 const msg = (err: unknown) => (err instanceof ApiError ? err.message : "Something went wrong");
@@ -326,6 +327,15 @@ export function ContractDetail({ kind, id }: { kind: ContractKind; id: string })
             target={{ type: isPrime ? "contract" : "commitment", id: r.id, label: `${r.number} ${r.title}` }}
           />
         </Card>
+      )}
+      {!isPrime && (r.status === "executed" || r.status === "closed") && can(P.PAYMENTS_VIEW) && (
+        <div className="mt-6">
+          <PaymentApplicationsList
+            scope={{ projectId: r.project_id, archived: r.status !== "executed", direction: "incoming", commitment: { id: r.id, label: r.number } }}
+            title={t.retainage === "Retention" ? "Valuations from this subcontractor" : "Applications from this subcontractor"}
+            description="Assess each application line by line and certify it; the certified value is posted to the cost ledger."
+          />
+        </div>
       )}
       <LineDialog kind={kind} record={r} line={editingLine} open={lineOpen} onOpenChange={setLineOpen} codes={codes.data ?? []} onSaved={(x) => { apply(x); notify(editingLine ? "Line saved" : "Line added"); }} />
       <TermsDialog kind={kind} record={r} open={termsOpen} onOpenChange={setTermsOpen} onSaved={(x) => { apply(x); notify("Terms saved"); }} />

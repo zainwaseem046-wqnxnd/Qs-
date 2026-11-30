@@ -658,6 +658,7 @@ export interface CostTransactionItem {
   reverses_id: string | null;
   reversed: boolean;
   imported: boolean;
+  from_application: boolean;
   created_at: string;
 }
 
@@ -740,9 +741,12 @@ export interface DashboardForecast {
 export interface PaymentApplicationSummary {
   id: string;
   project_id: string;
-  contract_id: string;
+  contract_id: string | null;
+  commitment_id: string | null;
+  direction: "outgoing" | "incoming";
   contract_number: string;
   contract_title: string;
+  counterparty: string | null;
   number: number;
   label: string;
   status: "draft" | "submitted" | "certified" | "paid";
@@ -817,6 +821,7 @@ export interface BillingSummary {
   awaiting_certification: string;
   retention_held: string;
   overdue_count: number;
+  subcontract: { certified_to_date: string; paid_to_date: string; outstanding: string; awaiting_certification: string; retention_held: string; overdue_count: number };
 }
 
 export interface DashboardPayments {
@@ -828,4 +833,6 @@ export interface DashboardPayments {
   over_billed: string;
   under_billed: string;
   projects_billed: number;
+  payable_outstanding: string;
+  payable_overdue_count: number;
 }

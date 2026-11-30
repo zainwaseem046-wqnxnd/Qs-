@@ -185,11 +185,11 @@ export function CostLedger({ project }: { project: Project }) {
                   <tr key={t.id} className={cn("border-b border-border", t.reversed && "text-subtle line-through decoration-subtle/50")}>
                     <td className="num px-4 py-2.5 whitespace-nowrap">{formatDate(t.transaction_date)}</td>
                     <td className="px-4 py-2.5 font-mono text-xs">{t.cost_code?.code ?? "—"}</td>
-                    <td className="px-4 py-2.5">{t.description}{t.transaction_type === "accrual" && <Badge className="ml-2">Accrual</Badge>}{t.reverses_id && <Badge tone="warning" className="ml-2">Reversal</Badge>}{t.imported && <Badge className="ml-2">Imported</Badge>}</td>
+                    <td className="px-4 py-2.5">{t.description}{t.transaction_type === "accrual" && <Badge className="ml-2">Accrual</Badge>}{t.reverses_id && <Badge tone="warning" className="ml-2">Reversal</Badge>}{t.imported && <Badge className="ml-2">Imported</Badge>}{t.from_application && <Badge tone="accent" className="ml-2">From certified application</Badge>}</td>
                     <td className="px-4 py-2.5 text-muted">{t.reference ?? ""}</td>
                     <td className="px-4 py-2.5 text-muted">{[t.vendor_name, t.commitment_number].filter(Boolean).join(" · ") || "—"}</td>
                     <td className={cn("num px-4 py-2.5 text-right", t.amount.startsWith("-") && "text-danger")}>{formatMoney(t.amount, c)}</td>
-                    {edit && <td className="px-2 text-right">{!t.reversed && !t.reverses_id && <Button size="sm" variant="ghost" onClick={() => setReversing(t)} aria-label={`Reverse ${t.description}`}><Undo2 className="size-4" /></Button>}</td>}
+                    {edit && <td className="px-2 text-right">{!t.reversed && !t.reverses_id && !t.from_application && <Button size="sm" variant="ghost" onClick={() => setReversing(t)} aria-label={`Reverse ${t.description}`}><Undo2 className="size-4" /></Button>}</td>}
                   </tr>
                 ))}
               </tbody>

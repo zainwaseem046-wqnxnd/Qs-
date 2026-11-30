@@ -138,23 +138,25 @@ function CertifyDialog({ a, open, onClose, onSaved }: { a: PaymentApplicationDet
     onSuccess: (x) => { onSaved(x); onClose(); },
     onError: (err) => setError(msg(err)),
   });
-  const differs = strip(amount) !== a.amount_due;
+  const incoming = a.direction === "incoming";
+  const differs = !incoming && strip(amount) !== a.amount_due;
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Record certificate" description="Enter what the architect / contract administrator certified for payment."
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={incoming ? "Certify application" : "Record certificate"}
+      description={incoming ? "Certifies the assessed amount and posts the value of work to the cost ledger. To pay less, return it to draft and adjust the lines." : "Enter what the architect / contract administrator certified for payment."}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => {
         setError(null);
         if (!SIGNED.test(strip(amount))) return setError("Enter the certified amount (up to 2 decimals)");
         if (differs && !note.trim()) return setError("Explain why the certified amount differs from the amount applied for");
         m.mutate();
-      }}>Record certificate</Button></>}>
+      }}>{incoming ? "Certify" : "Record certificate"}</Button></>}>
       <div className="space-y-4">
         {error && <Alert tone="danger">{error}</Alert>}
-        <p className="text-sm text-muted">Applied for <span className="num font-medium text-fg">{formatMoney(a.amount_due, a.currency)}</span>. Anything not certified is claimed again automatically on the next application.</p>
+        <p className="text-sm text-muted">Applied for <span className="num font-medium text-fg">{formatMoney(a.amount_due, a.currency)}</span>.{incoming ? ` Cost posted to the ledger: ${formatMoney(a.totals.completed_to_date, a.currency)} completed and stored to date, less what earlier applications already posted.` : " Anything not certified is claimed again automatically on the next application."}</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={`Certified amount (${a.currency})`} required>{(p) => <Input {...p} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" className="num" />}</Field>
+          <Field label={`Certified amount (${a.currency})`} required>{(p) => <Input {...p} value={amount} readOnly={incoming} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" className="num" />}</Field>
           <Field label="Certificate date" required>{(p) => <Input {...p} type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />}</Field>
         </div>
-        <Field label="Reason for any difference" required={differs}>{(p) => <Textarea {...p} rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="e.g. stored materials not verified" />}</Field>
+        {!incoming && <Field label="Reason for any difference" required={differs}>{(p) => <Textarea {...p} rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="e.g. stored materials not verified" />}</Field>}
       </div>
     </Dialog>
   );
@@ -172,7 +174,7 @@ function PaymentDialog({ a, open, onClose, onSaved }: { a: PaymentApplicationDet
     onError: (err) => setError(msg(err)),
   });
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Record payment received" description="After this the application is final."
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={a.direction === "incoming" ? "Record payment made" : "Record payment received"} description="After this the application is final."
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={m.isPending} onClick={() => {
         setError(null);
         const e = decimalError(amount, 2, { required: true, label: "Amount received" });
@@ -275,7 +277,7 @@ export default function PaymentApplicationPage() {
             {a.is_editable && <ConfirmButton size="md" label={<><Trash2 className="size-4" />Delete draft</>} title="Delete this draft?" description="Submitted applications cannot be deleted." confirmLabel="Delete" onConfirm={remove} />}
             {a.status === "submitted" && can(P.PAYMENTS_EDIT) && <ConfirmButton size="md" buttonVariant="secondary" variant="primary" label={<><Undo2 className="size-4" />Return to draft</>} title="Return to draft?" description="Use this to correct the application before it is certified." confirmLabel="Return to draft" onConfirm={action("return-to-draft", "Returned to draft")} />}
             {a.is_editable && <ConfirmButton size="md" buttonVariant="primary" variant="primary" label={<><Send className="size-4" />Submit</>} title={`Submit ${a.label}?`} description={`Applying for ${formatMoney(a.totals.amount_due, c)}. The claim is locked once submitted.`} confirmLabel="Submit" onConfirm={action("submit", "Submitted")} />}
-            {a.status === "submitted" && a.can_certify && <Button onClick={() => setCertifying(true)}><BadgeCheck className="size-4" />Record certificate</Button>}
+            {a.status === "submitted" && a.can_certify && <Button onClick={() => setCertifying(true)}><BadgeCheck className="size-4" />{a.direction === "incoming" ? "Certify" : "Record certificate"}</Button>}
             {a.status === "certified" && a.can_certify && <Button onClick={() => setPaying(true)}><Banknote className="size-4" />Record payment</Button>}
           </div>
         }

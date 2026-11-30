@@ -1,6 +1,6 @@
 # Database Schema
 
-PostgreSQL 16. Migrations: `backend/alembic/versions`. Current head: **0007** (payment applications / valuations).
+PostgreSQL 16. Migrations: `backend/alembic/versions`. Current head: **0008** (incoming subcontractor / supplier applications).
 
 ## 1. Conventions
 
@@ -89,11 +89,11 @@ erDiagram
 | `change_orders` | Change against exactly one executed contract or commitment (CHECK); number, reason, reference, schedule impact, notified/response-due dates, decision, approved amount snapshot (rev. 0005) | tenant isolation; **trigger freezes content once submitted and everything once decided** |
 | `change_order_lines` | Signed amounts (additions/omissions), optional measured qty × rate, `budget_amount` for client-side changes | tenant isolation; changes only while parent is draft |
 | `cost_import_batches` | One accounting CSV import: filename, SHA-256 (unique per project), row count, total (rev. 0006) | tenant isolation |
-| `cost_transactions` | Ledger entry: date, cost code, type (actual/accrual), amount (signed 19,2), reference, vendor, commitment link, import batch, `reverses_id` (unique partial index) | tenant isolation; **append-only: SELECT/INSERT grants only and trigger blocks UPDATE/DELETE** |
+| `cost_transactions` | Ledger entry: date, cost code, type (actual/accrual), amount (signed 19,2), reference, vendor, commitment link, import batch, payment application (posted on certification, rev. 0008), `reverses_id` (unique partial index) | tenant isolation; **append-only: SELECT/INSERT grants only and trigger blocks UPDATE/DELETE** |
 | `forecasts` | Monthly forecast per project (unique project + first-of-month period, CHECK); status draft/approved; revenue adjustment + reason; snapshot of all totals at approval | tenant isolation; **trigger freezes approved forecasts** |
 | `forecast_lines` | Per cost code (NULLS NOT DISTINCT unique): CTC method, manual CTC + note, snapshot of RB/CM/CTD/CTC/FFC/variance | tenant isolation; changes only while parent is draft |
-| `payment_applications` | Pay application / valuation per executed contract: number (unique per contract), period, dates (due, final payment, pay-less notice), retention %, snapshot at submission (original sum, net changes, work, stored, retention, previous certified, amount due), certificate and payment (rev. 0007) | tenant isolation; **trigger freezes the claim once submitted, the certificate once certified, everything once paid**; partial unique index: one draft/submitted per contract |
-| `payment_application_lines` | Schedule-of-values line from a contract line or an approved change order (CHECK one source): scheduled value, previous work, this period, materials stored | tenant isolation; changes only while parent is draft |
+| `payment_applications` | Pay application / valuation per executed prime contract (outgoing) **or** subcontract / PO (incoming, rev. 0008; CHECK exactly one target): number (unique per contract), period, dates (due, final payment, pay-less notice), retention %, snapshot at submission (original sum, net changes, work, stored, retention, previous certified, amount due), certificate and payment (rev. 0007) | tenant isolation; **trigger freezes the claim once submitted, the certificate once certified, everything once paid**; partial unique index: one draft/submitted per contract |
+| `payment_application_lines` | Schedule-of-values line from a contract line, a commitment line (rev. 0008) or an approved change order (CHECK exactly one source): scheduled value, previous work, this period, materials stored | tenant isolation; changes only while parent is draft |
 | `audit_events` | Append-only audit log | read: current tenant; insert: current tenant or tenant-less security events; trigger blocks UPDATE/DELETE/TRUNCATE for every role |
 
 ### Database roles
@@ -141,4 +141,4 @@ tests that own it (ADR-008). Money columns follow the conventions above. All are
 * Security SQL for a revision lives in `alembic_helpers/<revision>_*.py` and is frozen once shipped.
 * Seed data (permissions, system roles) is frozen inside the migration that introduced it; a test asserts the
   database catalog equals `app/domains/tenancy/permissions.py`.
-* Revisions 0001–0007 are frozen once pushed; further changes require new revisions.
+* Revisions 0001–0008 are frozen once pushed; further changes require new revisions.

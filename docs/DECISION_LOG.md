@@ -216,6 +216,19 @@ font is on the backlog. Reports: cost report (+ latest approved forecast), cost 
 variation register, forecast, pay application / valuation (G702/G703-compatible layout, not an AIA document),
 portfolio.
 
+### ADR-030 Subcontractor / supplier applications post cost on certification
+**Decision:** the payment application engine serves both directions. An application targets either the prime
+contract (outgoing: we bill the client) or one executed subcontract / PO (incoming: they bill us); exactly one,
+enforced by a CHECK. Incoming schedules of values come from commitment lines plus approved commitment changes (a
+change's cost code is used when all its lines share one). **Certifying an incoming application posts its cost to
+the ledger**: per cost code, the increase in completed-and-stored (gross, before retention, since retention withheld
+is still owed) over the previous application. Posted entries are linked to the application and cannot be reversed
+by hand; corrections go on the next application (negative amounts allowed). Because we are the certifier, incoming
+applications are certified as assessed: to pay less, return to draft and adjust lines, so cost and retention stay
+consistent. Client billing figures (billed to date, over/under billing) use outgoing applications only; payables
+(owed to subcontractors, retention held from them) use incoming only. **No double counting:** do not also import
+the same subcontractor invoices from accounting; entries posted from applications are marked in the ledger.
+
 ### ADR-016 Dashboard never estimates unavailable metrics
 **Decision:** commercial metrics needing Phase 2 data are listed as unavailable with the reason, instead of
 being approximated from contract values.

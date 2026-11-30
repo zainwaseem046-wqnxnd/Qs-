@@ -9647,6 +9647,43 @@
       }
      },
      {
+      "name": "direction",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "outgoing",
+          "incoming"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Direction"
+      }
+     },
+     {
+      "name": "commitment_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Commitment Id"
+      }
+     },
+     {
       "name": "x-tenant-id",
       "in": "header",
       "required": false,
@@ -11065,9 +11102,28 @@
    "ApplicationCreate": {
     "properties": {
      "contract_id": {
-      "type": "string",
-      "format": "uuid",
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Contract Id"
+     },
+     "commitment_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commitment Id"
      },
      "period_to": {
       "type": "string",
@@ -11090,10 +11146,10 @@
     "additionalProperties": false,
     "type": "object",
     "required": [
-     "contract_id",
      "period_to"
     ],
-    "title": "ApplicationCreate"
+    "title": "ApplicationCreate",
+    "description": "Give contract_id (bill the client) or commitment_id (a subcontractor / supplier application)."
    },
    "ApplicationOut": {
     "properties": {
@@ -11108,9 +11164,32 @@
       "title": "Project Id"
      },
      "contract_id": {
-      "type": "string",
-      "format": "uuid",
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Contract Id"
+     },
+     "commitment_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commitment Id"
+     },
+     "direction": {
+      "type": "string",
+      "title": "Direction"
      },
      "contract_number": {
       "type": "string",
@@ -11119,6 +11198,17 @@
      "contract_title": {
       "type": "string",
       "title": "Contract Title"
+     },
+     "counterparty": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Counterparty"
      },
      "number": {
       "type": "integer",
@@ -11324,8 +11414,11 @@
      "id",
      "project_id",
      "contract_id",
+     "commitment_id",
+     "direction",
      "contract_number",
      "contract_title",
+     "counterparty",
      "number",
      "label",
      "status",
@@ -11368,9 +11461,32 @@
       "title": "Project Id"
      },
      "contract_id": {
-      "type": "string",
-      "format": "uuid",
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Contract Id"
+     },
+     "commitment_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commitment Id"
+     },
+     "direction": {
+      "type": "string",
+      "title": "Direction"
      },
      "contract_number": {
       "type": "string",
@@ -11379,6 +11495,17 @@
      "contract_title": {
       "type": "string",
       "title": "Contract Title"
+     },
+     "counterparty": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Counterparty"
      },
      "number": {
       "type": "integer",
@@ -11489,8 +11616,11 @@
      "id",
      "project_id",
      "contract_id",
+     "commitment_id",
+     "direction",
      "contract_number",
      "contract_title",
+     "counterparty",
      "number",
      "label",
      "status",
@@ -11793,6 +11923,9 @@
      "overdue_count": {
       "type": "integer",
       "title": "Overdue Count"
+     },
+     "subcontract": {
+      "$ref": "#/components/schemas/PositionOut"
      }
     },
     "type": "object",
@@ -11808,7 +11941,8 @@
      "outstanding",
      "awaiting_certification",
      "retention_held",
-     "overdue_count"
+     "overdue_count",
+     "subcontract"
     ],
     "title": "BillingSummaryOut"
    },
@@ -17953,6 +18087,14 @@
      "projects_billed": {
       "type": "integer",
       "title": "Projects Billed"
+     },
+     "payable_outstanding": {
+      "type": "string",
+      "title": "Payable Outstanding"
+     },
+     "payable_overdue_count": {
+      "type": "integer",
+      "title": "Payable Overdue Count"
      }
     },
     "type": "object",
@@ -17964,7 +18106,9 @@
      "retention_held",
      "over_billed",
      "under_billed",
-     "projects_billed"
+     "projects_billed",
+     "payable_outstanding",
+     "payable_overdue_count"
     ],
     "title": "PaymentTotalsOut"
    },
@@ -18018,6 +18162,44 @@
      "description"
     ],
     "title": "PermissionOut"
+   },
+   "PositionOut": {
+    "properties": {
+     "certified_to_date": {
+      "type": "string",
+      "title": "Certified To Date"
+     },
+     "paid_to_date": {
+      "type": "string",
+      "title": "Paid To Date"
+     },
+     "outstanding": {
+      "type": "string",
+      "title": "Outstanding"
+     },
+     "awaiting_certification": {
+      "type": "string",
+      "title": "Awaiting Certification"
+     },
+     "retention_held": {
+      "type": "string",
+      "title": "Retention Held"
+     },
+     "overdue_count": {
+      "type": "integer",
+      "title": "Overdue Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "certified_to_date",
+     "paid_to_date",
+     "outstanding",
+     "awaiting_certification",
+     "retention_held",
+     "overdue_count"
+    ],
+    "title": "PositionOut"
    },
    "ProjectCreate": {
     "properties": {
@@ -19830,6 +20012,11 @@
      "imported": {
       "type": "boolean",
       "title": "Imported"
+     },
+     "from_application": {
+      "type": "boolean",
+      "title": "From Application",
+      "default": false
      },
      "created_at": {
       "type": "string",

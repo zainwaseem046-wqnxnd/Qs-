@@ -46,7 +46,7 @@ Priority: P0 (blocks next phase) · P1 (this phase) · P2 (soon) · P3 (later). 
 | C-6 | ~~Immutable cost transaction ledger + CSV import~~ — done (2.4) | ✅ |
 | C-7 | ~~Forecasting engine (FFC, CTC, GP, margin)~~ — done (2.4); remaining: WIP, over/under billing | P0 |
 | C-11 | ~~Payment applications / interim valuations~~ — done (3.1) | ✅ |
-| C-12 | Subcontractor pay applications against commitments (incoming), linked to the cost ledger | P0 |
+| C-12 | ~~Subcontractor pay applications linked to the cost ledger~~ — done (A.2) | ✅ |
 | C-13 | Retention release workflow (practical completion / end of defects period) and retention ledger | P1 |
 | C-14 | ~~Payment application export~~ — done (A.1) | ✅ |
 | C-15 | Cash-flow projection from payment schedule and forecast | P1 |
