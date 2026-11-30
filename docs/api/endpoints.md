@@ -25,6 +25,10 @@
 | budgets | `POST` | `/api/v1/projects/{project_id}/budgets` | Create Budget |
 | budgets | `POST` | `/api/v1/projects/{project_id}/budgets/from-estimate` | Create From Estimate |
 | budgets | `PUT` | `/api/v1/budgets/{budget_id}/lines/{line_id}` | Update Line |
+| cash flow | `DELETE` | `/api/v1/projects/{project_id}/cash-flow/plan/{month}` | Clear Plan |
+| cash flow | `GET` | `/api/v1/projects/{project_id}/cash-flow` | Get Cash Flow |
+| cash flow | `POST` | `/api/v1/projects/{project_id}/cash-flow/spread` | Spread |
+| cash flow | `PUT` | `/api/v1/projects/{project_id}/cash-flow/plan/{month}` | Set Plan |
 | change orders | `DELETE` | `/api/v1/change-orders/{co_id}` | Delete |
 | change orders | `DELETE` | `/api/v1/change-orders/{co_id}/lines/{line_id}` | Delete Line |
 | change orders | `GET` | `/api/v1/change-orders` | List Change Orders |
@@ -164,6 +168,7 @@
 | reference | `GET` | `/api/v1/vocabulary` | Vocabulary |
 | reports | `GET` | `/api/v1/forecasts/{forecast_id}/export` | Forecast Export |
 | reports | `GET` | `/api/v1/payment-applications/{app_id}/export` | Payment Export |
+| reports | `GET` | `/api/v1/projects/{project_id}/reports/cash-flow` | Cash Flow |
 | reports | `GET` | `/api/v1/projects/{project_id}/reports/change-register` | Change Register |
 | reports | `GET` | `/api/v1/projects/{project_id}/reports/cost-ledger` | Cost Ledger |
 | reports | `GET` | `/api/v1/projects/{project_id}/reports/cost-report` | Cost Report |

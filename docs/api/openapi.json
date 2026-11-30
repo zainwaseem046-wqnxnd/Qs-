@@ -10836,6 +10836,78 @@
     }
    }
   },
+  "/api/v1/projects/{project_id}/reports/cash-flow": {
+   "get": {
+    "tags": [
+     "reports"
+    ],
+    "summary": "Cash Flow",
+    "operationId": "cash_flow_api_v1_projects__project_id__reports_cash_flow_get",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "csv",
+        "xlsx",
+        "pdf"
+       ],
+       "type": "string",
+       "default": "xlsx",
+       "title": "Format"
+      }
+     },
+     {
+      "name": "x-tenant-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Tenant-Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/forecasts/{forecast_id}/export": {
    "get": {
     "tags": [
@@ -11026,6 +11098,263 @@
       "content": {
        "application/json": {
         "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/cash-flow": {
+   "get": {
+    "tags": [
+     "cash flow"
+    ],
+    "summary": "Get Cash Flow",
+    "operationId": "get_cash_flow_api_v1_projects__project_id__cash_flow_get",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "x-tenant-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Tenant-Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CashFlowOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/cash-flow/plan/{month}": {
+   "put": {
+    "tags": [
+     "cash flow"
+    ],
+    "summary": "Set Plan",
+    "operationId": "set_plan_api_v1_projects__project_id__cash_flow_plan__month__put",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "month",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Month"
+      }
+     },
+     {
+      "name": "x-tenant-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Tenant-Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CashFlowOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "cash flow"
+    ],
+    "summary": "Clear Plan",
+    "operationId": "clear_plan_api_v1_projects__project_id__cash_flow_plan__month__delete",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "month",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Month"
+      }
+     },
+     {
+      "name": "x-tenant-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Tenant-Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{project_id}/cash-flow/spread": {
+   "post": {
+    "tags": [
+     "cash flow"
+    ],
+    "summary": "Spread",
+    "operationId": "spread_api_v1_projects__project_id__cash_flow_spread_post",
+    "parameters": [
+     {
+      "name": "project_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "x-tenant-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Tenant-Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SpreadOut"
+        }
        }
       }
      },
@@ -12619,6 +12948,92 @@
      "lines"
     ],
     "title": "BudgetOut"
+   },
+   "CashFlowOut": {
+    "properties": {
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "months": {
+      "items": {
+       "$ref": "#/components/schemas/MonthOut"
+      },
+      "type": "array",
+      "title": "Months"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/app__domains__cashflow__router__TotalsOut"
+     },
+     "overdue_in": {
+      "type": "string",
+      "title": "Overdue In"
+     },
+     "overdue_out": {
+      "type": "string",
+      "title": "Overdue Out"
+     },
+     "planned_completion_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Planned Completion Date"
+     },
+     "can_edit": {
+      "type": "boolean",
+      "title": "Can Edit"
+     }
+    },
+    "type": "object",
+    "required": [
+     "currency",
+     "months",
+     "totals",
+     "overdue_in",
+     "overdue_out",
+     "planned_completion_date",
+     "can_edit"
+    ],
+    "title": "CashFlowOut"
+   },
+   "CashTotalsOut": {
+    "properties": {
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "to_date": {
+      "type": "string",
+      "title": "To Date"
+     },
+     "next_90_days": {
+      "type": "string",
+      "title": "Next 90 Days"
+     },
+     "overdue_in": {
+      "type": "string",
+      "title": "Overdue In"
+     },
+     "projects": {
+      "type": "integer",
+      "title": "Projects"
+     }
+    },
+    "type": "object",
+    "required": [
+     "currency",
+     "to_date",
+     "next_90_days",
+     "overdue_in",
+     "projects"
+    ],
+    "title": "CashTotalsOut"
    },
    "CertifyIn": {
     "properties": {
@@ -15953,6 +16368,20 @@
       ],
       "title": "Payments"
      },
+     "cash": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/CashTotalsOut"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cash"
+     },
      "upcoming_completions": {
       "items": {
        "$ref": "#/components/schemas/ProjectListItem"
@@ -16002,6 +16431,7 @@
      "pending_changes",
      "forecast",
      "payments",
+     "cash",
      "upcoming_completions",
      "recent_projects",
      "recent_activity",
@@ -18198,6 +18628,82 @@
     "title": "MilestonesIn",
     "description": "Practical / substantial completion and end of the defects (rectification) period. Omit\ndefects_end_date to default it from the contract's defects period."
    },
+   "MonthOut": {
+    "properties": {
+     "month": {
+      "type": "string",
+      "format": "date",
+      "title": "Month"
+     },
+     "period": {
+      "type": "string",
+      "title": "Period"
+     },
+     "actual_in": {
+      "type": "string",
+      "title": "Actual In"
+     },
+     "actual_out_subcontract": {
+      "type": "string",
+      "title": "Actual Out Subcontract"
+     },
+     "actual_out_other": {
+      "type": "string",
+      "title": "Actual Out Other"
+     },
+     "scheduled_in": {
+      "type": "string",
+      "title": "Scheduled In"
+     },
+     "scheduled_out": {
+      "type": "string",
+      "title": "Scheduled Out"
+     },
+     "planned_in": {
+      "type": "string",
+      "title": "Planned In"
+     },
+     "planned_out": {
+      "type": "string",
+      "title": "Planned Out"
+     },
+     "net": {
+      "type": "string",
+      "title": "Net"
+     },
+     "cumulative": {
+      "type": "string",
+      "title": "Cumulative"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "month",
+     "period",
+     "actual_in",
+     "actual_out_subcontract",
+     "actual_out_other",
+     "scheduled_in",
+     "scheduled_out",
+     "planned_in",
+     "planned_out",
+     "net",
+     "cumulative",
+     "note"
+    ],
+    "title": "MonthOut"
+   },
    "Page_AuditEventOut_": {
     "properties": {
      "items": {
@@ -18499,6 +19005,53 @@
      "description"
     ],
     "title": "PermissionOut"
+   },
+   "PlanIn": {
+    "properties": {
+     "planned_in": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Planned In"
+     },
+     "planned_out": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Planned Out"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "planned_in",
+     "planned_out"
+    ],
+    "title": "PlanIn"
    },
    "PositionOut": {
     "properties": {
@@ -20001,6 +20554,29 @@
     ],
     "title": "SessionOut"
    },
+   "SpreadOut": {
+    "properties": {
+     "months": {
+      "type": "integer",
+      "title": "Months"
+     },
+     "remaining_in": {
+      "type": "string",
+      "title": "Remaining In"
+     },
+     "remaining_out": {
+      "type": "string",
+      "title": "Remaining Out"
+     }
+    },
+    "type": "object",
+    "required": [
+     "months",
+     "remaining_in",
+     "remaining_out"
+    ],
+    "title": "SpreadOut"
+   },
    "StatusIn": {
     "properties": {
      "version": {
@@ -21035,6 +21611,54 @@
      "measurement_systems"
     ],
     "title": "VocabularyOut"
+   },
+   "app__domains__cashflow__router__TotalsOut": {
+    "properties": {
+     "actual_in": {
+      "type": "string",
+      "title": "Actual In"
+     },
+     "actual_out_subcontract": {
+      "type": "string",
+      "title": "Actual Out Subcontract"
+     },
+     "actual_out_other": {
+      "type": "string",
+      "title": "Actual Out Other"
+     },
+     "scheduled_in": {
+      "type": "string",
+      "title": "Scheduled In"
+     },
+     "scheduled_out": {
+      "type": "string",
+      "title": "Scheduled Out"
+     },
+     "planned_in": {
+      "type": "string",
+      "title": "Planned In"
+     },
+     "planned_out": {
+      "type": "string",
+      "title": "Planned Out"
+     },
+     "net": {
+      "type": "string",
+      "title": "Net"
+     }
+    },
+    "type": "object",
+    "required": [
+     "actual_in",
+     "actual_out_subcontract",
+     "actual_out_other",
+     "scheduled_in",
+     "scheduled_out",
+     "planned_in",
+     "planned_out",
+     "net"
+    ],
+    "title": "TotalsOut"
    },
    "app__domains__change_orders__schemas__LineIn": {
     "properties": {

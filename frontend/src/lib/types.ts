@@ -241,6 +241,7 @@ export interface DashboardSummary {
   pending_changes: { currency: string; amount: string; count: number; overdue_count: number }[] | null;
   forecast: DashboardForecast[] | null;
   payments: DashboardPayments[] | null;
+  cash: DashboardCash[] | null;
   upcoming_completions: ProjectListItem[];
   recent_projects: ProjectListItem[];
   recent_activity: AuditEvent[];
@@ -859,4 +860,37 @@ export interface RetentionRow {
   next_release: string | null;
   next_release_due: string | null;
   release_overdue: boolean;
+}
+
+export interface CashFlowMonth {
+  month: string;
+  period: "past" | "current" | "future";
+  actual_in: string;
+  actual_out_subcontract: string;
+  actual_out_other: string;
+  scheduled_in: string;
+  scheduled_out: string;
+  planned_in: string;
+  planned_out: string;
+  net: string;
+  cumulative: string;
+  note: string | null;
+}
+
+export interface CashFlow {
+  currency: string;
+  months: CashFlowMonth[];
+  totals: Omit<CashFlowMonth, "month" | "period" | "cumulative" | "note">;
+  overdue_in: string;
+  overdue_out: string;
+  planned_completion_date: string | null;
+  can_edit: boolean;
+}
+
+export interface DashboardCash {
+  currency: string;
+  to_date: string;
+  next_90_days: string;
+  overdue_in: string;
+  projects: number;
 }

@@ -242,6 +242,19 @@ an application with "release half" or "release the remainder" requires those dat
 shows, per contract and subcontract, the rate now, retention held, retention released (= full-rate retention on the
 same work − held, exact) and the next release step with its due date and an overdue flag.
 
+### ADR-032 Cash flow from recorded money, certificates due and an explicit plan
+**Decision:** project cash flow is built monthly from three clearly separated sources. **Actual:** client payments
+received and payments made on subcontractor applications (by paid date), plus other actual ledger costs by ledger
+date (accruals are not cash; costs posted from applications are excluded so nothing is counted twice).
+**Scheduled:** certified-but-unpaid applications in the month of their final date for payment (or due date);
+overdue amounts sit in the current month and are flagged. **Planned:** the user's own plan for the current and
+future months (editable, audited, never derived silently). Past months show actuals only. A "spread remaining" helper
+fills the plan from next month to planned completion with what the latest **approved** forecast still expects
+(revenue − received − certified; final cost − paid − certified), split evenly and exact to the cent (each month
+rounded down, the last month takes the remainder). The dashboard reports cash to date and the next 90 days per
+currency; with this, no dashboard metric is marked unavailable. Limitation: costs imported from accounting are
+treated as paid on their ledger date; true payment dates for non-subcontract costs need an accounting integration.
+
 ### ADR-016 Dashboard never estimates unavailable metrics
 **Decision:** commercial metrics needing Phase 2 data are listed as unavailable with the reason, instead of
 being approximated from contract values.

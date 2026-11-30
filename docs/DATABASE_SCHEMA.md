@@ -1,6 +1,6 @@
 # Database Schema
 
-PostgreSQL 16. Migrations: `backend/alembic/versions`. Current head: **0009** (retention release).
+PostgreSQL 16. Migrations: `backend/alembic/versions`. Current head: **0010** (cash-flow plan).
 
 ## 1. Conventions
 
@@ -94,6 +94,7 @@ erDiagram
 | `forecast_lines` | Per cost code (NULLS NOT DISTINCT unique): CTC method, manual CTC + note, snapshot of RB/CM/CTD/CTC/FFC/variance | tenant isolation; changes only while parent is draft |
 | `payment_applications` | Pay application / valuation per executed prime contract (outgoing) **or** subcontract / PO (incoming, rev. 0008; CHECK exactly one target): number (unique per contract), period, dates (due, final payment, pay-less notice), retention %, snapshot at submission (original sum, net changes, work, stored, retention, previous certified, amount due), certificate and payment (rev. 0007) | tenant isolation; **trigger freezes the claim once submitted, the certificate once certified, everything once paid**; partial unique index: one draft/submitted per contract |
 | `payment_application_lines` | Schedule-of-values line from a contract line, a commitment line (rev. 0008) or an approved change order (CHECK exactly one source): scheduled value, previous work, this period, materials stored | tenant isolation; changes only while parent is draft |
+| `cash_flow_plan_lines` | User's planned cash in / out per project per month (unique project + first-of-month, non-negative CHECKs; rev. 0010) | tenant isolation; editable (it is a plan); changes audited |
 | `audit_events` | Append-only audit log | read: current tenant; insert: current tenant or tenant-less security events; trigger blocks UPDATE/DELETE/TRUNCATE for every role |
 
 ### Database roles
@@ -141,4 +142,4 @@ tests that own it (ADR-008). Money columns follow the conventions above. All are
 * Security SQL for a revision lives in `alembic_helpers/<revision>_*.py` and is frozen once shipped.
 * Seed data (permissions, system roles) is frozen inside the migration that introduced it; a test asserts the
   database catalog equals `app/domains/tenancy/permissions.py`.
-* Revisions 0001–0009 are frozen once pushed; further changes require new revisions.
+* Revisions 0001–0010 are frozen once pushed; further changes require new revisions.

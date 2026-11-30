@@ -13,9 +13,9 @@
 | Layer | Tooling | Location | Phase 1 count |
 |---|---|---|---|
 | Unit — money/decimal | pytest | `backend/tests/test_money.py` | 22 |
-| API integration (DB + RLS) | pytest + FastAPI TestClient | `backend/tests/test_*.py` | 154 |
-| Frontend unit/component | Vitest + Testing Library (jsdom) | `frontend/src/**/*.test.ts(x)` | 23 |
-| End-to-end | Playwright (Chromium; desktop + Pixel 7) | `frontend/e2e` | 14 |
+| API integration (DB + RLS) | pytest + FastAPI TestClient | `backend/tests/test_*.py` | 158 |
+| Frontend unit/component | Vitest + Testing Library (jsdom) | `frontend/src/**/*.test.ts(x)` | 25 |
+| End-to-end | Playwright (Chromium; desktop + Pixel 7) | `frontend/e2e` | 15 |
 
 ### Backend suites
 | Suite | Covers |
@@ -37,6 +37,7 @@
 | `test_reports.py` | every report in CSV / XLSX / PDF parsed back and checked to the cent against the screens (cost report, pay application summary and schedule of values, ledger incl. date filter, forecast, register, portfolio incl. over/under billing), file names and headers, **formula-injection escaping**, permissions/isolation, invalid format, audit of exports, UK naming / A4 / DD/MM dates |
 | `test_subcontract_payments.py` | incoming application from commitment lines + approved commitment change, assessment, certified-as-assessed rule, **cost posted by cost code (gross, before retention)**, stored materials installed on the next application, posted entries not reversible, payables and dashboard, client billing unaffected, target rules (exactly one, executed, same project), simultaneous open client and subcontract applications, export naming, isolation, UK valuation label |
 | `test_retention.py` | half release at completion (amount due = released retention), register held/released/next step and overdue flag, defects end defaulted from the defects period, **SQL-level freeze of the retention note**, rate cap and reason rule, milestone validation/permissions/versioning/audit, subcontract retention in the register |
+| `test_cash_flow.py` | even-spread exactness, actual in / out by month (accruals excluded, application-posted cost not double counted), certified-due placement, cumulative = running net, spread from the approved forecast to completion (exact remainder), plan edit rules (past month, negative, float, not first-of-month), clear, export total, dashboard cash, permissions and isolation |
 | `test_regions_email.py` | US/UK defaults, postcodes, region guard, country-specific contract vocabularies, invitation/reset emails |
 | `test_dashboard_audit.py` | exact decimal sums grouped by currency, visibility/archive scoping, upcoming completions, audit append-only even for the schema owner, document version immutability, audit filters |
 

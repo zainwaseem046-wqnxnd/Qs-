@@ -205,6 +205,15 @@ summarised in §6.
 | RT-2 | Release | Half at completion, remainder at end of defects; rate never above contract rate; reason required for any rate change; frozen once submitted | ✅ tested incl. SQL-level freeze |
 | RT-3 | Register | Held, released, next release with due date and overdue flag — both client and subcontract sides | ✅ tested (API + e2e) |
 
+## 5j. Stage A.4 requirements (Cash flow) — delivered
+
+| ID | Requirement | Acceptance criteria | Status |
+|---|---|---|---|
+| CF-1 | Actual cash | Received, paid to subcontractors, other ledger actuals by month; accruals excluded; no double counting | ✅ tested |
+| CF-2 | Scheduled cash | Certified-unpaid amounts in the month due; overdue flagged in the current month | ✅ tested |
+| CF-3 | Plan | Editable monthly plan (current/future only, non-negative, exact decimals); even spread from the approved forecast to completion, exact to the cent | ✅ tested (API + e2e) |
+| CF-4 | Outputs | Net and cumulative by month, lowest point, export (PDF/Excel/CSV), dashboard cash to date and next 90 days | ✅ tested |
+
 ## 6. Later phases (summary)
 
 * **Phase 2 — Commercial core:** cost codes (customer-licensed classifications), estimating with full line

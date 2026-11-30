@@ -33,9 +33,10 @@
 | A.1 | Exportable reports: cost report, ledger, change/variation register, forecast, pay application, portfolio (PDF / Excel / CSV) | ✅ Done | `test_reports.py`, e2e `reports.spec.ts` |
 | A.2 | Subcontractor / supplier applications; certification posts cost by cost code; payables | ✅ Done | `test_subcontract_payments.py`, e2e `subcontract-payments.spec.ts` |
 | A.3 | Retention release: completion dates, half / full release applications, reason rule, retention register | ✅ Done | `test_retention.py`, e2e `retention.spec.ts` |
-| — | Next (Stage A): cash flow, go-live and hardening | ⏳ Next | see BACKLOG.md |
+| A.4 | Cash flow: actual / certified-due / planned by month, even spread from forecast, export, dashboard cash | ✅ Done | `test_cash_flow.py`, e2e `cash-flow.spec.ts` |
+| — | Next (Stage A): go-live and hardening — needs cloud account, domain, Gmail App Password and your authorisation | ⏳ Waiting on owner | see OUTSTANDING_DECISIONS.md |
 
-## Latest test results (milestone A.3)
-* Backend: 176 passed (pytest, PostgreSQL 16, runtime role `qs_app` with RLS).
-* Frontend: TypeScript strict — no errors; Vitest 23 passed; production build succeeded.
-* E2E: 14 passed (Chromium desktop + Pixel 7 emulation), stable across consecutive runs.
+## Latest test results (milestone A.4)
+* Backend: 180 passed (pytest, PostgreSQL 16, runtime role `qs_app` with RLS).
+* Frontend: TypeScript strict — no errors; Vitest 25 passed; production build succeeded.
+* E2E: 15 passed (Chromium desktop + Pixel 7 emulation), stable across consecutive runs.

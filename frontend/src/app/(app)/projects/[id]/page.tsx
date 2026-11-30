@@ -11,6 +11,7 @@ import { ChangeOrdersList, changesLabel } from "@/components/domain/change-order
 import { ContractsList } from "@/components/domain/contracts-list";
 import { CostLedger } from "@/components/domain/cost-ledger";
 import { CostSummary } from "@/components/domain/cost-summary";
+import { CashFlowPanel } from "@/components/domain/cash-flow-panel";
 import { ForecastPanel } from "@/components/domain/forecast-panel";
 import { PaymentsPanel } from "@/components/domain/payment-applications";
 import { DocumentsPanel } from "@/components/domain/documents-panel";
@@ -432,6 +433,7 @@ export default function ProjectPage() {
           ...(can(P.COSTS_VIEW) ? [{ value: "ledger", label: "Costs" }] : []),
           ...(can(P.FORECASTS_VIEW) ? [{ value: "forecast", label: "Forecast" }] : []),
           ...(can(P.PAYMENTS_VIEW) ? [{ value: "payments", label: terms().payApps }] : []),
+          ...(can(P.FORECASTS_VIEW) ? [{ value: "cashflow", label: "Cash flow" }] : []),
           { value: "documents", label: "Documents" },
           { value: "activity", label: "Activity" },
         ]}
@@ -481,6 +483,7 @@ export default function ProjectPage() {
           <TabPanel value="ledger"><CostLedger project={project} /></TabPanel>
           <TabPanel value="forecast"><ForecastPanel project={project} /></TabPanel>
           <TabPanel value="payments"><PaymentsPanel project={project} /></TabPanel>
+          <TabPanel value="cashflow"><CashFlowPanel project={project} /></TabPanel>
           <TabPanel value="documents"><Card><DocumentsPanel projectId={project.id} canUpload={!project.archived_at} /></Card></TabPanel>
           <TabPanel value="activity"><Activity project={project} /></TabPanel>
         </div>

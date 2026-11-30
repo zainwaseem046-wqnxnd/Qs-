@@ -144,6 +144,13 @@ export default function DashboardPage() {
                 sub={d.payments.length ? (() => { const o = d.payments.reduce((a, p) => a + p.overdue_count, 0); return `Certified, not yet paid${o ? ` · ${o} overdue` : ""} · awaiting certification ${d.payments.map((p) => formatMoneyCompact(p.awaiting_certification, p.currency)).join(" · ")}`; })() : `No ${region() === "GB" ? "valuations" : "pay applications"} submitted yet`}
               />
             )}
+            {d.cash && d.cash.some((x) => x.projects > 0) && (
+              <Stat
+                label="Cash position"
+                value={<span className="flex flex-col">{d.cash.map((x) => <span key={x.currency} className={x.to_date.startsWith("-") ? "text-danger" : undefined} title={formatMoney(x.to_date, x.currency)}>{formatMoneyCompact(x.to_date, x.currency)}</span>)}</span>}
+                sub={`Received less paid to date · next 90 days ${d.cash.map((x) => `${x.next_90_days.startsWith("-") ? "" : "+"}${formatMoneyCompact(x.next_90_days, x.currency)}`).join(" · ")}`}
+              />
+            )}
             {d.payments && d.payments.some((p) => p.payable_outstanding !== "0.00") && (
               <Stat
                 label="Owed to subcontractors"
