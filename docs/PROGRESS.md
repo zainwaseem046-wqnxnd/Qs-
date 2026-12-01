@@ -34,9 +34,10 @@
 | A.2 | Subcontractor / supplier applications; certification posts cost by cost code; payables | ✅ Done | `test_subcontract_payments.py`, e2e `subcontract-payments.spec.ts` |
 | A.3 | Retention release: completion dates, half / full release applications, reason rule, retention register | ✅ Done | `test_retention.py`, e2e `retention.spec.ts` |
 | A.4 | Cash flow: actual / certified-due / planned by month, even spread from forecast, export, dashboard cash | ✅ Done | `test_cash_flow.py`, e2e `cash-flow.spec.ts` |
-| — | Next (Stage A): go-live and hardening — needs cloud account, domain, Gmail App Password and your authorisation | ⏳ Waiting on owner | see OUTSTANDING_DECISIONS.md |
+| A.5 | Production hardening: dependency audit (0 vulnerabilities) + CI gate, production config guard, CSP and headers, readiness endpoint, verified backup / restore, operations runbook | ✅ Done | `test_production_hardening.py`, e2e `security-headers.spec.ts`, restore drill (OPERATIONS.md §5) |
+| — | Next (Stage A): go-live — needs cloud account, domain, Gmail App Password and your authorisation | ⏳ Waiting on owner | see OUTSTANDING_DECISIONS.md |
 
-## Latest test results (milestone A.4)
-* Backend: 180 passed (pytest, PostgreSQL 16, runtime role `qs_app` with RLS).
+## Latest test results (milestone A.5)
+* Backend: 196 passed (pytest, PostgreSQL 16, runtime role `qs_app` with RLS).
 * Frontend: TypeScript strict — no errors; Vitest 25 passed; production build succeeded.
-* E2E: 15 passed (Chromium desktop + Pixel 7 emulation), stable across consecutive runs.
+* E2E: 16 passed (Chromium desktop + Pixel 7 emulation), stable across consecutive runs.

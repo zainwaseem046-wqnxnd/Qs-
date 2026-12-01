@@ -5,9 +5,11 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.core.config import get_settings
@@ -34,6 +36,19 @@ from app.domains.tenancy.router import router as tenancy_router
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 API_PREFIX = "/api/v1"
+
+
+def _expected_migration() -> str | None:
+    """The newest migration shipped with this build; readiness fails until the database is at it."""
+    try:
+        from alembic.script import ScriptDirectory
+
+        return ScriptDirectory(str(Path(__file__).resolve().parents[1] / "alembic")).get_current_head()
+    except Exception:
+        return None
+
+
+EXPECTED_MIGRATION = _expected_migration()
 
 
 def create_app() -> FastAPI:
@@ -78,9 +93,40 @@ def create_app() -> FastAPI:
 
     @app.get(f"{API_PREFIX}/health", tags=["system"])
     def health() -> dict[str, str]:
+        """Liveness: the process is up and can reach the database."""
         with get_engine().connect() as conn:
             conn.execute(text("SELECT 1"))
         return {"status": "ok", "database": "ok"}
+
+    @app.get(f"{API_PREFIX}/health/ready", tags=["system"])
+    def ready() -> JSONResponse:
+        """Readiness for a load balancer: database reachable, schema at the expected migration, Redis reachable.
+        Returns 503 with the failing checks so a deploy with a missing migration never receives traffic."""
+        checks: dict[str, str] = {}
+        try:
+            with get_engine().connect() as conn:
+                conn.execute(text("SELECT 1"))
+                checks["database"] = "ok"
+                try:
+                    current = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
+                    checks["migration"] = (
+                        "ok" if current == EXPECTED_MIGRATION else f"at {current}, expected {EXPECTED_MIGRATION}"
+                    )
+                except Exception:
+                    checks["migration"] = "unknown (cannot read the migration version)"
+        except Exception:  # report the failing check; never leak connection details
+            checks["database"] = "unreachable"
+        if settings.redis_url:
+            try:
+                import redis
+
+                redis.Redis.from_url(settings.redis_url, socket_timeout=2).ping()
+                checks["redis"] = "ok"
+            except Exception:
+                checks["redis"] = "unreachable"
+        ok = all(v == "ok" for v in checks.values())
+        return JSONResponse({"status": "ready" if ok else "not_ready", "checks": checks},
+                            status_code=200 if ok else 503)
 
     return app
 

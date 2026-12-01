@@ -94,14 +94,27 @@ below is marked **Implemented** (with its test), **Planned**, or **Infrastructur
 
 ### Software supply chain
 * Exact dependency pins; lockfile for npm. CI runs lint, type checks and tests on every push.
-* Planned: Dependabot/Renovate, `pip-audit` + `npm audit` gates, container image scanning, SAST (Semgrep),
-  secret scanning, SBOM generation.
+* **Implemented:** CI `dependency-audit` job — `pip-audit` (backend) and `npm audit --audit-level=low` (frontend,
+  runtime and development) fail the build on any known vulnerability. Audit on 2026-12-01: backend 0; frontend
+  had 5 (PostCSS bundled by Next.js — fixed with a pinned override to 8.5.33; Vitest / tinypool dev tooling —
+  fixed by upgrading to Vitest 4.1.12). Now 0. New versions are adopted only once they are at least two weeks old.
+* Planned: Dependabot/Renovate, container image scanning, SAST (Semgrep), secret scanning, SBOM generation.
 
-## 3. Operations (Planned / Infrastructure)
+### Production configuration and HTTP hardening — Implemented
+* The API refuses to start in staging/production with unsafe settings (dev secrets or database passwords,
+  insecure cookies, non-https or wildcard origins, local file storage, rate limiting off or not shared, runtime
+  connection as the schema owner, no real email) and lists every problem at once.
+* Web: Content-Security-Policy (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`,
+  `base-uri`/`form-action 'self'`; `'unsafe-inline'` for scripts remains until Next.js nonces are adopted),
+  X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, COOP, HSTS when served over HTTPS; the
+  `X-Powered-By` header is removed. An e2e test checks the headers and that the policy blocks nothing the app uses.
+* API: `Cache-Control: no-store`, request IDs, HSTS when secure cookies are on; readiness endpoint (§ OPERATIONS).
+
+## 3. Operations (see [OPERATIONS.md](OPERATIONS.md))
 
 | Area | Plan |
 |---|---|
-| Backup & recovery | RDS automated backups + PITR (35 days), cross-region snapshot copy, S3 versioning; quarterly restore tests. Target RPO 15 min, RTO 4 h |
+| Backup & recovery | Managed PITR (35 days) + snapshots copied **only within the same jurisdiction**, S3 versioning; checksummed logical backups with a tested restore script (`backend/scripts/backup.sh` / `restore.sh`, see OPERATIONS.md); quarterly restore drills. Target RPO 15 min, RTO 4 h |
 | Disaster recovery | Infrastructure as code to rebuild in a second region; documented runbook |
 | Incident response | Severity matrix, on-call, customer notification within contractual/legal timelines (state breach laws vary) |
 | Vulnerability management | Monthly patching, critical CVEs within 7 days, annual third-party penetration test before GA |

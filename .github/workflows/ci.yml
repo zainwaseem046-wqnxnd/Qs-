@@ -56,6 +56,30 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  dependency-audit:
+    # Fails the build on any known vulnerability in runtime or development dependencies.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Backend (pip-audit)
+        working-directory: backend
+        run: |
+          pip install -e ".[dev]"
+          pip freeze --exclude-editable > /tmp/requirements.txt
+          pip-audit -r /tmp/requirements.txt --progress-spinner off
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend (npm audit)
+        working-directory: frontend
+        run: npm audit --audit-level=low
+
   e2e:
     runs-on: ubuntu-24.04
     needs: [backend, frontend]

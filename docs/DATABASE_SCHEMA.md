@@ -1,6 +1,6 @@
 # Database Schema
 
-PostgreSQL 16. Migrations: `backend/alembic/versions`. Current head: **0010** (cash-flow plan).
+PostgreSQL 16. Migrations: `backend/alembic/versions`. Current head: **0011** (runtime role may read the migration version for readiness).
 
 ## 1. Conventions
 
@@ -142,4 +142,4 @@ tests that own it (ADR-008). Money columns follow the conventions above. All are
 * Security SQL for a revision lives in `alembic_helpers/<revision>_*.py` and is frozen once shipped.
 * Seed data (permissions, system roles) is frozen inside the migration that introduced it; a test asserts the
   database catalog equals `app/domains/tenancy/permissions.py`.
-* Revisions 0001–0010 are frozen once pushed; further changes require new revisions.
+* Revisions 0001–0011 are frozen once pushed; further changes require new revisions.

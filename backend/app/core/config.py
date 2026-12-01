@@ -76,15 +76,39 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _refuse_insecure_production(self) -> Settings:
-        if self.environment in ("staging", "production"):
-            if self.jwt_secret == _INSECURE_DEV_SECRET or len(self.jwt_secret) < 32:
-                raise ValueError("QS_JWT_SECRET must be set to a strong secret outside development")
-            if self.field_encryption_key == _INSECURE_DEV_FERNET:
-                raise ValueError("QS_FIELD_ENCRYPTION_KEY must be set outside development")
-            if not self.cookie_secure:
-                raise ValueError("QS_COOKIE_SECURE must be true outside development")
-            if self.email_backend != "smtp" or not self.smtp_password:
-                raise ValueError("QS_EMAIL_BACKEND=smtp with QS_SMTP_PASSWORD is required outside development")
+        """Outside development the service refuses to start with unsafe settings. All problems are reported at
+        once so a deployment can be fixed in one pass."""
+        if self.environment not in ("staging", "production"):
+            return self
+        problems: list[str] = []
+        if self.jwt_secret == _INSECURE_DEV_SECRET or len(self.jwt_secret) < 32:
+            problems.append("QS_JWT_SECRET must be set to a strong secret (32+ characters)")
+        if self.field_encryption_key == _INSECURE_DEV_FERNET:
+            problems.append("QS_FIELD_ENCRYPTION_KEY must be set")
+        if not self.cookie_secure:
+            problems.append("QS_COOKIE_SECURE must be true")
+        if self.email_backend != "smtp" or not self.smtp_password:
+            problems.append("QS_EMAIL_BACKEND=smtp with QS_SMTP_PASSWORD is required")
+        if "localhost" in self.email_from_address:
+            problems.append("QS_EMAIL_FROM_ADDRESS must be a real sender address")
+        for name, url in [("QS_PUBLIC_APP_URL", self.public_app_url),
+                          *[("QS_CORS_ORIGINS", o) for o in self.cors_origins]]:
+            if url == "*" or not url.startswith("https://") or "localhost" in url or "127.0.0.1" in url:
+                problems.append(f"{name} must be https and not localhost or '*' (got {url!r})")
+        if self.storage_backend != "s3" or not self.s3_bucket:
+            problems.append("QS_STORAGE_BACKEND=s3 with QS_S3_BUCKET is required (local disk is not durable)")
+        if not self.rate_limit_enabled:
+            problems.append("QS_RATE_LIMIT_ENABLED must be true")
+        if not self.redis_url or "localhost" in self.redis_url:
+            problems.append("QS_REDIS_URL must point at the shared Redis (rate limits must hold across instances)")
+        for name, url in (("QS_DATABASE_URL", self.database_url),
+                          ("QS_MIGRATION_DATABASE_URL", self.migration_database_url)):
+            if "_dev@" in url or "localhost" in url:
+                problems.append(f"{name} still uses the development database or password")
+        if self.database_url == self.migration_database_url:
+            problems.append("QS_DATABASE_URL must use the runtime role, not the schema owner (RLS would be bypassed)")
+        if problems:
+            raise ValueError(f"Refusing to start in {self.environment}: " + "; ".join(problems))
         return self
 
 

@@ -255,6 +255,17 @@ rounded down, the last month takes the remainder). The dashboard reports cash to
 currency; with this, no dashboard metric is marked unavailable. Limitation: costs imported from accounting are
 treated as paid on their ledger date; true payment dates for non-subcontract costs need an accounting integration.
 
+### ADR-033 Production hardening before go-live
+**Decision:** (1) the API validates its whole production configuration at start-up and refuses to run with any
+unsafe setting, reporting all problems together; (2) readiness (`/health/ready`) checks the database, the schema's
+migration version against the newest migration shipped in the build, and Redis, and returns 503 otherwise — the
+runtime role was granted read access to `alembic_version` only (rev. 0011); (3) a browser Content-Security-Policy
+and related headers on every page; (4) checksummed logical backups and a restore script that refuses non-empty
+targets and tampered files, verified end to end; (5) a CI dependency-audit gate. **Backups never leave their
+jurisdiction** — this corrects the earlier "cross-region snapshot copy" plan, which would have moved UK data out
+of the UK on providers with a single UK region (AWS, Google Cloud); Azure offers two UK regions. Recorded as an
+open decision for the choice of cloud.
+
 ### ADR-016 Dashboard never estimates unavailable metrics
 **Decision:** commercial metrics needing Phase 2 data are listed as unavailable with the reason, instead of
 being approximated from contract values.
