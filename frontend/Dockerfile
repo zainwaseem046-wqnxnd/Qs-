@@ -9,6 +9,9 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone
 ARG QS_API_ORIGIN=http://api:8000
 ENV QS_API_ORIGIN=${QS_API_ORIGIN}
+# Security headers are fixed at build time: set QS_HSTS=true for images served over HTTPS (staging / production).
+ARG QS_HSTS=false
+ENV QS_HSTS=${QS_HSTS}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

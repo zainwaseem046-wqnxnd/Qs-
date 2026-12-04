@@ -39,6 +39,8 @@
 | `test_retention.py` | half release at completion (amount due = released retention), register held/released/next step and overdue flag, defects end defaulted from the defects period, **SQL-level freeze of the retention note**, rate cap and reason rule, milestone validation/permissions/versioning/audit, subcontract retention in the register |
 | `test_cash_flow.py` | even-spread exactness, actual in / out by month (accruals excluded, application-posted cost not double counted), certified-due placement, cumulative = running net, spread from the approved forecast to completion (exact remainder), plan edit rules (past month, negative, float, not first-of-month), clear, export total, dashboard cash, permissions and isolation |
 | `test_production_hardening.py` | safe production settings accepted; 12 unsafe settings each refused; all problems reported together; non-production defaults; readiness reports database, migration version and Redis |
+| `test_ops_bootstrap.py` | (CI, needs `QS_TEST_ADMIN_URL`) bootstrap creates a runtime role that cannot bypass RLS, is idempotent, refuses a pre-existing role it did not create, rejects weak passwords and invalid role names |
+| `test_storage_s3.py` | exact upload requests for AWS S3 (server-side encryption) and Google Cloud Storage (no AWS-only or SDK checksum headers), via botocore Stubber |
 | `test_regions_email.py` | US/UK defaults, postcodes, region guard, country-specific contract vocabularies, invitation/reset emails |
 | `test_dashboard_audit.py` | exact decimal sums grouped by currency, visibility/archive scoping, upcoming completions, audit append-only even for the schema owner, document version immutability, audit filters |
 

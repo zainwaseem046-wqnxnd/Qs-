@@ -74,3 +74,7 @@ def test_readiness_reports_database_migration_and_redis(client) -> None:  # type
     else:  # Redis not running in this environment: readiness must say so rather than claim ready
         assert r.status_code == 503 and body["checks"].get("redis") == "unreachable"
     assert client.get("/api/v1/health").json() == {"status": "ok", "database": "ok"}
+
+
+def test_readiness_confirms_runtime_role_cannot_bypass_rls(client) -> None:  # type: ignore[no-untyped-def]
+    assert client.get("/api/v1/health/ready").json()["checks"]["row_level_security"] == "ok"

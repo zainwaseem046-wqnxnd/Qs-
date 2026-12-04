@@ -107,6 +107,11 @@ def create_app() -> FastAPI:
             with get_engine().connect() as conn:
                 conn.execute(text("SELECT 1"))
                 checks["database"] = "ok"
+                bypass = conn.execute(
+                    text("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")
+                ).scalar()
+                # The runtime role must be subject to Row-Level Security, or tenant isolation is not guaranteed.
+                checks["row_level_security"] = "bypassed by the runtime role" if bypass else "ok"
                 try:
                     current = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
                     checks["migration"] = (

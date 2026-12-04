@@ -266,6 +266,21 @@ jurisdiction** — this corrects the earlier "cross-region snapshot copy" plan, 
 of the UK on providers with a single UK region (AWS, Google Cloud); Azure offers two UK regions. Recorded as an
 open decision for the choice of cloud.
 
+### ADR-034 Google Cloud deployment (digitalqs.com)
+**Decision:** each region is an independent Terraform-defined stack on Google Cloud — Cloud Run (API, web,
+migration job), Cloud SQL PostgreSQL 16 with PITR and 35 days of backups stored in the same region, Memorystore
+Redis (AUTH, private VPC), a private versioned Cloud Storage bucket used through its S3-compatible API (HMAC key in
+Secret Manager; the client omits AWS-only headers and SDK checksum headers), Secret Manager with in-region
+replicas only, and a global HTTPS load balancer per host routing `/api/*` to the API and the rest to the web app
+(so everything is same-origin). US: us-central1; UK: europe-west2 (London) — UK data and backups never leave
+London. **The runtime database role is created by the app's bootstrap job, never through the cloud API/console**, so
+it can never hold BYPASSRLS; the job refuses a pre-existing role it did not create, and readiness fails if the
+runtime role could bypass RLS. The API receives only the runtime database URL; the owner URL goes only to the
+migration job. Releases run from a manual GitHub workflow with keyless Workload Identity Federation limited to this
+repository and a deploy identity that can only push images and roll out Cloud Run; production environments require
+the owner's approval. Infrastructure changes are applied by the owner from Cloud Shell. Terraform is validated in
+CI; it could not be executed where it was written.
+
 ### ADR-016 Dashboard never estimates unavailable metrics
 **Decision:** commercial metrics needing Phase 2 data are listed as unavailable with the reason, instead of
 being approximated from contract values.

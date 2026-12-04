@@ -28,7 +28,7 @@ frontend/               Next.js 15 + React 19 + Tailwind 4 web app
   src/components/ui/    design-system primitives
   src/components/domain feature components (project form, documents panel…)
   e2e/                  Playwright end-to-end tests
-infra/                  docker-compose for local dev, Postgres bootstrap
+infra/                  docker-compose for local dev; gcp/ Terraform for Google Cloud (see docs/DEPLOYMENT_GCP.md)
 docs/                   architecture, requirements, schema, security, API, roadmap, decisions
 .github/workflows/      CI (lint, unit/integration, build, e2e)
 ```
@@ -68,7 +68,7 @@ docker compose -f infra/docker-compose.yml up --build
 ## Tests
 
 ```bash
-cd backend  && .venv/bin/pytest -p no:warnings          # 196 tests: auth, RLS, RBAC, money, estimating, budgets, contracts, changes, costs, forecasts, pay apps, reports…
+cd backend  && .venv/bin/pytest -p no:warnings          # 199 tests: auth, RLS, RBAC, money, estimating, budgets, contracts, changes, costs, forecasts, pay apps, reports…
 cd frontend && npm run typecheck && npm test              # 23 unit/component tests
 cd frontend && npx playwright test                        # 16 e2e tests (needs API on :8000 and web on :3000)
 ```

@@ -23,6 +23,8 @@ jobs:
       PGHOST: localhost
       PGUSER: postgres
       PGPASSWORD: postgres
+      # Disposable CI database admin: lets tests/test_ops_bootstrap.py create a scratch owner and database.
+      QS_TEST_ADMIN_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
     defaults:
       run:
         working-directory: backend
@@ -79,6 +81,25 @@ jobs:
       - name: Frontend (npm audit)
         working-directory: frontend
         run: npm audit --audit-level=low
+
+  infrastructure:
+    # Validates the Google Cloud Terraform (no cloud credentials: -backend=false). Applying it is a manual,
+    # authorised step (docs/DEPLOYMENT_GCP.md).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Formatting (advisory until first formatted with terraform fmt)
+        continue-on-error: true
+        run: terraform fmt -check -recursive -diff infra/gcp
+      - name: Validate staging and production
+        run: |
+          for env in staging production; do
+            terraform -chdir=infra/gcp/envs/$env init -backend=false -input=false
+            terraform -chdir=infra/gcp/envs/$env validate
+          done
 
   e2e:
     runs-on: ubuntu-24.04

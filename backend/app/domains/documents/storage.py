@@ -66,16 +66,27 @@ class LocalStorage:
 class S3Storage:
     def __init__(self, bucket: str, endpoint_url: str | None, region: str) -> None:
         import boto3
+        from botocore.config import Config
 
         self.bucket = bucket
-        # Credentials come from the standard AWS provider chain (IAM role in AWS, env vars locally).
-        self.client = boto3.client("s3", endpoint_url=endpoint_url, region_name=region)
+        # AWS S3 itself when no endpoint is given; otherwise an S3-compatible service (Google Cloud Storage at
+        # storage.googleapis.com with HMAC keys, MinIO locally).
+        self.is_aws = endpoint_url is None or "amazonaws.com" in endpoint_url
+        # Only send checksum headers when an operation requires them: S3-compatible services reject the
+        # "flexible checksum" headers newer AWS SDKs add by default.
+        config = Config(
+            signature_version="s3v4",
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        )
+        # Credentials come from the standard AWS provider chain (IAM role in AWS, env vars / secrets elsewhere).
+        self.client = boto3.client("s3", endpoint_url=endpoint_url, region_name=region, config=config)
 
     def put(self, key: str, stream: BinaryIO, content_type: str) -> None:
-        self.client.upload_fileobj(
-            stream, self.bucket, _check_key(key),
-            ExtraArgs={"ContentType": content_type, "ServerSideEncryption": "AES256"},
-        )
+        extra: dict[str, str] = {"ContentType": content_type}
+        if self.is_aws:
+            extra["ServerSideEncryption"] = "AES256"  # Cloud Storage always encrypts at rest; it rejects this header
+        self.client.upload_fileobj(stream, self.bucket, _check_key(key), ExtraArgs=extra)
 
     def open(self, key: str) -> Iterator[bytes]:
         body = self.client.get_object(Bucket=self.bucket, Key=_check_key(key))["Body"]

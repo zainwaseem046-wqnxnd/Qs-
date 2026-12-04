@@ -1,0 +1,100 @@
+name: Deploy (Google Cloud)
+
+# Manual only. Each run deploys one environment to one or both regions. The GitHub environments
+# "<environment>-us" / "<environment>-uk" hold the Google Cloud settings and, for production, require an approver
+# (Settings -> Environments -> Required reviewers), so nothing reaches production without explicit approval.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "staging or production"
+        type: choice
+        options: [staging, production]
+        default: staging
+      regions:
+        description: "Regions to deploy"
+        type: choice
+        options: [both, us, uk]
+        default: both
+
+permissions:
+  contents: read
+  id-token: write # keyless Google Cloud auth (Workload Identity Federation)
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      regions: ${{ steps.r.outputs.regions }}
+    steps:
+      - id: r
+        run: |
+          case "${{ inputs.regions }}" in
+            both) echo 'regions=["us","uk"]' >> "$GITHUB_OUTPUT" ;;
+            *) echo "regions=[\"${{ inputs.regions }}\"]" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  deploy:
+    needs: plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        region: ${{ fromJSON(needs.plan.outputs.regions) }}
+    environment: ${{ inputs.environment }}-${{ matrix.region }}
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      REGION_CODE: ${{ matrix.region }}
+      GCP_REGION: ${{ matrix.region == 'uk' && 'europe-west2' || 'us-central1' }}
+      HOST: ${{ inputs.environment == 'production' && format('{0}.digitalqs.com', matrix.region) || format('staging-{0}.digitalqs.com', matrix.region) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Names
+        run: |
+          NAME="qs-${ENVIRONMENT}-${REGION_CODE}"
+          REPO="${GCP_REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/${NAME}"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+          echo "API_IMAGE=$REPO/api:${GITHUB_SHA}" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=$REPO/web:${GITHUB_SHA}" >> "$GITHUB_ENV"
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push images
+        run: |
+          docker build -t "$API_IMAGE" backend
+          docker build -t "$WEB_IMAGE" --build-arg QS_HSTS=true --build-arg QS_API_ORIGIN=http://127.0.0.1:8000 frontend
+          docker push "$API_IMAGE"
+          docker push "$WEB_IMAGE"
+
+      - name: Bootstrap database and run migrations
+        run: |
+          gcloud run jobs update "${NAME}-migrate" --image "$API_IMAGE" --region "$GCP_REGION" --project "${{ vars.GCP_PROJECT }}"
+          gcloud run jobs execute "${NAME}-migrate" --wait --region "$GCP_REGION" --project "${{ vars.GCP_PROJECT }}"
+
+      - name: Deploy API and web
+        run: |
+          gcloud run deploy "${NAME}-api" --image "$API_IMAGE" --region "$GCP_REGION" --project "${{ vars.GCP_PROJECT }}" --quiet
+          gcloud run deploy "${NAME}-web" --image "$WEB_IMAGE" --region "$GCP_REGION" --project "${{ vars.GCP_PROJECT }}" --quiet
+
+      - name: Wait until ready
+        run: |
+          for i in $(seq 1 30); do
+            body="$(curl -fsS "https://${HOST}/api/v1/health/ready" || true)"
+            echo "$body"
+            echo "$body" | grep -q '"status":"ready"' && exit 0
+            sleep 20
+          done
+          echo "::error::https://${HOST} did not become ready"
+          exit 1

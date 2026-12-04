@@ -101,10 +101,9 @@ class Settings(BaseSettings):
             problems.append("QS_RATE_LIMIT_ENABLED must be true")
         if not self.redis_url or "localhost" in self.redis_url:
             problems.append("QS_REDIS_URL must point at the shared Redis (rate limits must hold across instances)")
-        for name, url in (("QS_DATABASE_URL", self.database_url),
-                          ("QS_MIGRATION_DATABASE_URL", self.migration_database_url)):
-            if "_dev@" in url or "localhost" in url:
-                problems.append(f"{name} still uses the development database or password")
+        # The running API needs only the runtime connection; the schema-owner URL belongs to the migration job.
+        if "_dev@" in self.database_url or "localhost" in self.database_url:
+            problems.append("QS_DATABASE_URL still uses the development database or password")
         if self.database_url == self.migration_database_url:
             problems.append("QS_DATABASE_URL must use the runtime role, not the schema owner (RLS would be bypassed)")
         if problems:

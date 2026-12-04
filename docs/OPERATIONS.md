@@ -1,8 +1,8 @@
 # Operations Runbook
 
-How QS Intelligence is deployed, checked, backed up and restored. Production has **not** been deployed yet; it
-needs the owner's cloud account, domain, email App Password and explicit authorisation (see
-[OUTSTANDING_DECISIONS.md](OUTSTANDING_DECISIONS.md)).
+How QS Intelligence is deployed, checked, backed up and restored. Hosting: **Google Cloud**, domain
+**digitalqs.com** — step-by-step setup in [DEPLOYMENT_GCP.md](DEPLOYMENT_GCP.md). Nothing has been deployed yet;
+it needs the owner's actions listed there and explicit authorisation.
 
 ## 1. Topology (per region)
 
